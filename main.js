@@ -82,6 +82,8 @@ function erzeugeFenster() {
 }
 
 app.whenReady().then(function () {
+  // Rechtschreibpruefung: franzoesisches + deutsches Woerterbuch aktivieren
+  try { require("electron").session.defaultSession.setSpellCheckerLanguages(["fr", "de"]); } catch (e) {}
   dbOeffnen();
 
   ipcMain.handle("vw:db-init", function () {
