@@ -148,6 +148,8 @@
         display: flex; align-items: center; justify-content: center; padding: 16px; }
       .zoom-hintergrund img { max-width: 100%; max-height: 85vh; border-radius: 8px; }
       .bild-feld img, .zoom-hintergrund img { user-select: none; -webkit-user-drag: none; }
+      .textfeld ol, .textfeld ul { margin: 4px 0; padding-left: 1.6em; }
+      .textfeld li { list-style-position: outside; }
       .versteckt { display: none !important; }
       .zaehler { font-size: 13px; color: #e0e7ff; align-self: center; }
 
@@ -1053,6 +1055,7 @@
         html += '<span class="hinweis" style="margin-left:10px;">Format (Text markieren):</span>';
         html += '<button class="zchn fmt" data-fmt="bold" title="Fett"><b>B</b></button>';
         html += '<button class="zchn fmt" data-fmt="underline" title="Unterstrichen"><u>U</u></button>';
+        html += '<button class="zchn fmt" data-fmt="insertOrderedList" title="Nummerierte Liste">1.</button>';
         [["rot", "#dc2626"], ["grün", "#16a34a"], ["blau", "#2563eb"]].forEach(function (f) {
           html += '<button class="zchn fmt" data-farbe="' + f[1] + '" title="' + f[0] +
             '" style="color:' + f[1] + ';font-weight:700;">A</button>';
