@@ -1312,7 +1312,7 @@
                   '<button class="loeschen audio-weg" title="Audio entfernen">Audio entfernen</button>'
                 : '<label class="loeschen audio-hinzu" title="Audio hinzufügen (z. B. MP3)">Audio hinzufügen' +
                   '<input type="file" accept="audio/*" class="audio-neu-input" style="display:none"></label>') +
-              '<button class="loeschen">🗑️ Karte löschen</button></div>' +
+              '<button class="loeschen karte-weg">🗑️ Karte löschen</button></div>' +
               "</div>";
           });
         }
@@ -1495,7 +1495,7 @@
             zeichnen();
           });
 
-          div.querySelector(".loeschen").addEventListener("click", function () {
+          div.querySelector(".karte-weg").addEventListener("click", function () {
             if (confirm("Diese Karte wirklich löschen?")) {
               karten = karten.filter(function (x) { return x.id !== id; });
               speichern(); zeichnen();
