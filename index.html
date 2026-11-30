@@ -1093,6 +1093,14 @@
           });
         });
       }
+      document.addEventListener("paste", function (e) {
+        var t = e.target;
+        if (t && t.isContentEditable && t.classList && t.classList.contains("textfeld")) {
+          e.preventDefault();
+          var text = (e.clipboardData || window.clipboardData).getData("text/plain");
+          document.execCommand("insertText", false, text);
+        }
+      });
       document.addEventListener("focusin", function (e) {
         var t = e.target;
         if (t && (t.tagName === "TEXTAREA" || (t.tagName === "INPUT" && t.type === "text") ||
