@@ -84,6 +84,19 @@ function erzeugeFenster() {
 app.whenReady().then(function () {
   // Rechtschreibpruefung: franzoesisches + deutsches Woerterbuch aktivieren
   try { require("electron").session.defaultSession.setSpellCheckerLanguages(["fr", "de"]); } catch (e) {}
+  try {
+    require("electron").Menu.setApplicationMenu(require("electron").Menu.buildFromTemplate([
+      { label: "Bearbeiten", submenu: [
+        { role: "undo", label: "Rueckgaengig" },
+        { role: "redo", label: "Wiederholen" },
+        { type: "separator" },
+        { role: "cut", label: "Ausschneiden" },
+        { role: "copy", label: "Kopieren" },
+        { role: "paste", label: "Einfuegen" },
+        { role: "selectAll", label: "Alles auswaehlen" }
+      ] }
+    ]));
+  } catch (e) {}
   dbOeffnen();
 
   ipcMain.handle("vw:db-init", function () {
