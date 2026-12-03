@@ -86,6 +86,15 @@ app.whenReady().then(function () {
   try { require("electron").session.defaultSession.setSpellCheckerLanguages(["fr", "de"]); } catch (e) {}
   try {
     require("electron").Menu.setApplicationMenu(require("electron").Menu.buildFromTemplate([
+      { label: "Ansicht", submenu: [
+        { role: "reload", label: "Neu laden" },
+        { role: "forceReload", label: "Erzwungen neu laden" },
+        { role: "toggleDevTools", label: "Entwickler-Werkzeuge" },
+        { type: "separator" },
+        { role: "resetZoom", label: "Normalgroesse" },
+        { role: "zoomIn", label: "Vergroessern" },
+        { role: "zoomOut", label: "Verkleinern" }
+      ] },
       { label: "Bearbeiten", submenu: [
         { role: "undo", label: "Rueckgaengig" },
         { role: "redo", label: "Wiederholen" },
