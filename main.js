@@ -25,6 +25,7 @@ function dbOeffnen() {
 }
 
 function hole(store, key) {
+  if (!db) return null;
   if (store === "karten") {
     const zeile = db.prepare("SELECT json FROM karten WHERE id = ?").get(String(key));
     return zeile ? JSON.parse(zeile.json) : null;
@@ -34,6 +35,7 @@ function hole(store, key) {
 }
 
 function holeAlle(store) {
+  if (!db) return [];
   if (store === "karten") {
     return db.prepare("SELECT json FROM karten ORDER BY id").all().map(function (z) { return JSON.parse(z.json); });
   }
@@ -86,27 +88,24 @@ app.whenReady().then(function () {
   try { require("electron").session.defaultSession.setSpellCheckerLanguages(["fr", "de"]); } catch (e) {}
   try {
     require("electron").Menu.setApplicationMenu(require("electron").Menu.buildFromTemplate([
-      { label: "Ansicht", submenu: [
-        { role: "reload", label: "Neu laden" },
-        { role: "forceReload", label: "Erzwungen neu laden" },
-        { role: "toggleDevTools", label: "Entwickler-Werkzeuge" },
-        { type: "separator" },
-        { role: "resetZoom", label: "Normalgroesse" },
-        { role: "zoomIn", label: "Vergroessern" },
-        { role: "zoomOut", label: "Verkleinern" }
-      ] },
       { label: "Bearbeiten", submenu: [
-        { role: "undo", label: "Rueckgaengig" },
+        { role: "undo", label: "Rückgängig" },
         { role: "redo", label: "Wiederholen" },
         { type: "separator" },
         { role: "cut", label: "Ausschneiden" },
         { role: "copy", label: "Kopieren" },
-        { role: "paste", label: "Einfuegen" },
-        { role: "selectAll", label: "Alles auswaehlen" }
+        { role: "paste", label: "Einfügen" },
+        { role: "selectAll", label: "Alles auswählen" }
       ] }
     ]));
   } catch (e) {}
-  dbOeffnen();
+  try { dbOeffnen(); } catch (fehler) {
+    db = null;
+    try { fs.appendFileSync(path.join(app.getPath("userData"), "fehler-log.txt"), new Date().toISOString() + " Start/DB: " + (fehler && fehler.stack || fehler) + "\n"); } catch (e) {}
+  }
+  process.on("uncaughtException", function (fehler) {
+    try { fs.appendFileSync(path.join(app.getPath("userData"), "fehler-log.txt"), new Date().toISOString() + " Prozess: " + (fehler && fehler.stack || fehler) + "\n"); } catch (e) {}
+  });
 
   ipcMain.handle("vw:db-init", function () {
     try { db.prepare("SELECT 1").get(); return true; } catch (e) { return false; }
