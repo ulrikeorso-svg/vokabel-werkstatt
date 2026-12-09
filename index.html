@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Vokabel-Werkstatt</title>
-    <script>var VERSION = "3.0";
+    <script>var VERSION = "3.5";
     var ETIKETT = { fr: "Text fr.", de: "Deutsch", vokabeln: "Vokabeln" };</script>
     <style>
       :root { font-family: system-ui, sans-serif; color: #0f172a; background: #f8fafc; }
@@ -81,6 +81,16 @@
       .vok-titel { text-align: center; font-size: 10px; font-weight: 700; letter-spacing: .05em;
         text-transform: uppercase; color: #475569; margin-bottom: 4px; }
       .vok-reihe { display: flex; align-items: stretch; flex: 1; }
+      .tag-leiste { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
+      .tag-chip { border: 1px solid #e2e8f0; background: #f8fafc; color: #334155; border-radius: 999px;
+        padding: 3px 10px; font-size: 12px; cursor: pointer; }
+      .tag-chip:hover { border-color: #a5b4fc; }
+      .tag-chip.aktiv { background: #4f46e5; color: #fff; border-color: #4f46e5; }
+      .karte { position: relative; }
+      .karte-nr { position: absolute; top: 8px; left: 8px; background: #eef2ff; color: #4338ca;
+        border-radius: 999px; padding: 2px 8px; font-size: 11px; font-weight: 600; z-index: 2; }
+      .tag-wahl { max-width: 170px; font-size: 12px; padding: 4px 6px; border: 1px solid #e2e8f0;
+        border-radius: 8px; background: white; color: #0f172a; }
       .vok-reihe .spalte-text { flex: 1 1 0; min-width: 60px; }
       .textfeld { width: 100%; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px;
         font-size: 14px; font-family: inherit; min-height: 120px; max-height: 300px; overflow-y: auto;
@@ -203,7 +213,8 @@
           <button id="btn-daten">💾 Daten</button>
           <button id="btn-einstellungen" class="vw-einst-knopf" title="Schriftgröße, Beschriftungen, Datenbank">⚙ Einstellungen</button>
           <button id="reiter-neu">+ Hinzufügen</button>
-          <button id="reiter-karten" class="aktiv">Karten</button>
+          <button id="reiter-karten" class="aktiv">📄 Texte</button>
+          <button id="reiter-vokabeln">🔤 Vokabeln</button>
         </div>
       </div>
     </header>
@@ -228,7 +239,8 @@
       var KAT_KEY = "vokabel-werkstatt-kategorien";
       var karten = [];
       var kategorien = [];
-      var ansicht = "karten"; // "karten" | "neu" | "tabelle"
+      var ansicht = "texte"; // "texte" | "vokabeln" | "neu"
+      var tagFilter = null;
       var aktiveKategorie = null; // null = alle
       var filter = "";
       var ocrText = "";
@@ -339,6 +351,7 @@
       function neueKarte(bild, fr, de, kat, vok, vde) {
         var jetzt = Date.now();
         return { id: neueId(), bild: bild, fr: fr, de: de, kategorie: kat || "", vokabeln: vok || "", vokabelnDe: vde || "",
+          art: ansicht === "vokabeln" ? "vokabel" : "text", tags: "",
           erstellt: jetzt, geaendert: jetzt };
       }
       function bereinige(k) {
@@ -351,6 +364,8 @@
           kategorie: typeof k.kategorie === "string" ? k.kategorie : "",
           vokabeln: typeof k.vokabeln === "string" ? k.vokabeln : "",
           vokabelnDe: typeof k.vokabelnDe === "string" ? k.vokabelnDe : "",
+          art: k.art === "vokabel" ? "vokabel" : "text",
+          tags: typeof k.tags === "string" ? k.tags : "",
           audio: typeof k.audio === "string" ? k.audio : "",
           erstellt: typeof k.erstellt === "number" ? k.erstellt : Date.now(),
           geaendert: typeof k.geaendert === "number" ? k.geaendert : 0
@@ -1020,7 +1035,7 @@
         }
         karten = neue.concat(karten);
         speichern();
-        ansicht = "karten";
+        ansicht = "texte";
         zeichnen();
       }
       async function bildErsetzen(id, datei) {
@@ -1043,11 +1058,18 @@
         karten = neue.concat(karten);
         ocrText = "";
         speichern();
-        ansicht = "karten";
+        ansicht = "texte";
         zeichnen();
       }
 
       // ---------- Sonderzeichen ----------
+      function listenBereinigen(feld) {
+        if (!feld || !feld.querySelectorAll) return;
+        feld.querySelectorAll("ol li, ul li").forEach(function (li) {
+          if (!li.textContent.trim() && !li.querySelector("img")) li.remove();
+        });
+      }
+
       var SONDERZ = ["é","è","ê","ë","à","â","ç","î","ï","ô","ö","ù","û","ü","œ","æ","«","»","’","–","→","|----|"];
       function sonderzZeichnen() {
         var el = document.getElementById("sonderz");
@@ -1096,7 +1118,11 @@
               if (sel && sel.toString()) document.execCommand("insertText", false, sel.toString().toUpperCase());
               return;
             }
-            if (b.getAttribute("data-fmt")) document.execCommand(b.getAttribute("data-fmt"));
+            if (b.getAttribute("data-fmt")) {
+              document.execCommand(b.getAttribute("data-fmt"));
+              var fmtName = b.getAttribute("data-fmt");
+              if (fmtName === "insertOrderedList" || fmtName === "insertUnorderedList") listenBereinigen(ziel);
+            }
             else document.execCommand("foreColor", false, b.getAttribute("data-farbe"));
           });
         });
@@ -1120,8 +1146,10 @@
       // ---------- Zeichnen ----------
       function zeichnen() {
         var inhalt = document.getElementById("inhalt");
+        var istVok = ansicht === "vokabeln";
+        var anz = karten.filter(function (k) { return (k.art || "text") === (istVok ? "vokabel" : "text"); }).length;
         document.getElementById("zaehler").textContent =
-          karten.length + (karten.length === 1 ? " Karte" : " Karten");
+          anz + (anz === 1 ? (istVok ? " Vokabel" : " Karte") : (istVok ? " Vokabeln" : " Karten"));
         if (ansicht === "neu") { zeichneNeu(inhalt); return; }
         zeichneKarten(inhalt);
       }
@@ -1262,8 +1290,11 @@
       function escAttr(s) { return escHtml(s).replace(/"/g, "&quot;"); }
 
       function zeichneKarten(el) {
+        var istVok = ansicht === "vokabeln";
         var sichtbare = karten.filter(function (k) {
+          if ((k.art || "text") !== (istVok ? "vokabel" : "text")) return false;
           if (aktiveKategorie !== null && (k.kategorie || "") !== aktiveKategorie) return false;
+          if (tagFilter && (k.tags || "").split(",").map(function (t) { return t.trim(); }).indexOf(tagFilter) < 0) return false;
           if (!filter) return true;
           var f = filter.toLowerCase();
           return (k.fr || "").toLowerCase().indexOf(f) >= 0 ||
@@ -1288,10 +1319,24 @@
         liste += '<div style="font-size:10px;color:#94a3b8;margin-top:6px;line-height:1.4;">Tipp: „Seite &gt; Kategorie“ (mit „&gt;“) legt eine Überkategorie an, z. B. „FB-Seite &gt; Tiere“ – sie erscheint dann als Überschrift über den Kategorien in dieser Liste.</div>';
         liste += "</div>";
 
+        var alleTags = [];
+        karten.forEach(function (k) {
+          (k.tags || "").split(",").forEach(function (t) {
+            t = t.trim(); if (t && alleTags.indexOf(t) < 0) alleTags.push(t);
+          });
+        });
+        var chips = "";
+        if (alleTags.length) {
+          chips = '<div class="tag-leiste">';
+          alleTags.forEach(function (t) {
+            chips += '<button class="tag-chip' + (tagFilter === t ? " aktiv" : "") + '" data-tag="' + escAttr(t) + '">🏷 ' + escHtml(t) + '</button>';
+          });
+          chips += '</div>';
+        }
         var wrap = '<div class="listen-wrap">' +
           '<div class="karten-spalte">' +
           '<input class="suche" id="suchfeld" placeholder="🔍 Suchen (französisch oder deutsch)…" value="' +
-          escAttr(filter) + '" />';
+          escAttr(filter) + '" />' + chips;
 
         if (!sichtbare.length) {
           wrap += '<div class="leer"><p style="font-weight:600;margin:0 0 4px;">Keine Karten' +
@@ -1299,8 +1344,19 @@
             '<p style="font-size:13px;margin:0;">Trage unten neue Vokabeln in die Karten ein oder wechsle zu „+ Hinzufügen“ (Bilder/OCR).</p></div>';
         } else {
           sichtbare.forEach(function (k) {
+            var nr = karten.indexOf(k) + 1;
+            var vokBlock = istVok ? "" :
+              '<div class="trenner" role="separator"></div>' +
+              '<div class="vok-gruppe">' +
+              '<div class="vok-titel">' + ETIKETT.vokabeln + '</div>' +
+              '<div class="vok-reihe">' +
+              '<div class="spalte-text"><div class="textfeld" contenteditable="true" spellcheck="true" lang="fr" data-feld="vokabeln" data-platzhalter="z. B. la pomme = der Apfel" style="font-size:13px;">' + (k.vokabeln || "") + "</div></div>" +
+              '<div class="trenner" role="separator"></div>' +
+              '<div class="spalte-text"><div class="textfeld" contenteditable="true" spellcheck="true" lang="de" data-feld="vokabelnDe" data-platzhalter="z. B. der Apfel" style="font-size:13px;">' + (k.vokabelnDe || "") + "</div></div>" +
+              "</div></div>";
             wrap +=
               '<div class="karte" data-id="' + k.id + '">' +
+              '<div class="karte-nr">Nr. ' + nr + '</div>' +
               '<div class="karte-koerper">' +
               '<div class="spalte spalte-bild bild-feld">' +
               (k.bild
@@ -1315,16 +1371,11 @@
               '<div class="trenner" role="separator"></div>' +
               '<div class="spalte-text"><label class="feld-label">' + ETIKETT.de + '</label>' +
               '<div class="textfeld" contenteditable="true" spellcheck="true" lang="de" data-feld="de" data-platzhalter="deutsche Übersetzung">' + (k.de || "") + "</div></div>" +
-              '<div class="trenner" role="separator"></div>' +
-              '<div class="vok-gruppe">' +
-              '<div class="vok-titel">' + ETIKETT.vokabeln + '</div>' +
-              '<div class="vok-reihe">' +
-              '<div class="spalte-text"><div class="textfeld" contenteditable="true" spellcheck="true" lang="fr" data-feld="vokabeln" data-platzhalter="z. B. la pomme = der Apfel" style="font-size:13px;">' + (k.vokabeln || "") + "</div></div>" +
-              '<div class="trenner" role="separator"></div>' +
-              '<div class="spalte-text"><div class="textfeld" contenteditable="true" spellcheck="true" lang="de" data-feld="vokabelnDe" data-platzhalter="z. B. der Apfel" style="font-size:13px;">' + (k.vokabelnDe || "") + "</div></div>" +
-              "</div></div>" +
+              vokBlock +
               "</div>" +
-              '<div class="karte-fuss"><span style="font-size:12px;color:#94a3b8;">Kategorie:</span>' +
+              '<div class="karte-fuss"><span style="font-size:12px;color:#94a3b8;">🏷 Markierung:</span>' +
+              '<input type="text" class="tag-wahl" value="' + escAttr(k.tags || "") + '" placeholder="z. B. Tiere, Essen" />' +
+              '<span style="font-size:12px;color:#94a3b8;">Kategorie:</span>' +
               katSelect(k.kategorie || "", ' class="kat-wahl"') +
               (k.audio
                 ? '<button class="loeschen audio-play" title="Audio abspielen / anhalten">▶ Audio</button>' +
@@ -1504,6 +1555,12 @@
             });
           });
 
+          var tagWahl = div.querySelector(".tag-wahl");
+          if (tagWahl) tagWahl.addEventListener("change", function () {
+            var k2 = karten.find(function (x) { return x.id === id; });
+            if (k2) { k2.tags = tagWahl.value; beruehrt(k2); speichern(); zeichnen(); }
+          });
+
           var wahl = div.querySelector(".kat-wahl");
           if (wahl) wahl.addEventListener("change", function () {
             var k = karten.find(function (x) { return x.id === id; });
@@ -1528,7 +1585,10 @@
         ansicht = "neu"; umschalten(this); zeichnen();
       });
       document.getElementById("reiter-karten").addEventListener("click", function () {
-        ansicht = "karten"; umschalten(this); zeichnen();
+        ansicht = "texte"; umschalten(this); zeichnen();
+      });
+      document.getElementById("reiter-vokabeln").addEventListener("click", function () {
+        ansicht = "vokabeln"; umschalten(this); zeichnen();
       });
       document.getElementById("zoom-zu").addEventListener("click", function () {
         document.getElementById("zoom-hg").classList.add("versteckt");
@@ -1539,6 +1599,7 @@
       function umschalten(btn) {
         document.getElementById("reiter-neu").classList.remove("aktiv");
         document.getElementById("reiter-karten").classList.remove("aktiv");
+        document.getElementById("reiter-vokabeln").classList.remove("aktiv");
         btn.classList.add("aktiv");
       }
 
