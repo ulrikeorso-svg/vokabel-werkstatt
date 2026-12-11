@@ -1344,7 +1344,8 @@
             '<p style="font-size:13px;margin:0;">Trage unten neue Vokabeln in die Karten ein oder wechsle zu „+ Hinzufügen“ (Bilder/OCR).</p></div>';
         } else {
           sichtbare.forEach(function (k) {
-            var nr = karten.indexOf(k) + 1;
+            var gleiche = karten.filter(function (x) { return (x.art || "text") === (k.art || "text"); });
+            var nr = gleiche.length - gleiche.indexOf(k);
             var vokBlock = istVok ? "" :
               '<div class="trenner" role="separator"></div>' +
               '<div class="vok-gruppe">' +
@@ -1382,6 +1383,8 @@
                   '<button class="loeschen audio-weg" title="Audio entfernen">Audio entfernen</button>'
                 : '<label class="loeschen audio-hinzu" title="Audio hinzufügen (z. B. MP3)">Audio hinzufügen' +
                   '<input type="file" accept="audio/*" class="audio-neu-input" style="display:none"></label>') +
+              '<button class="loeschen art-wechsel" title="Karte in den anderen Bereich verschieben">' +
+              ((k.art || "text") === "vokabel" ? "→ Texte" : "→ Vokabel") + '</button>' +
               '<button class="loeschen karte-weg">🗑️ Karte löschen</button></div>' +
               "</div>";
           });
@@ -1569,6 +1572,14 @@
             beruehrt(k);
             speichern();
             zeichnen();
+          });
+
+          div.querySelector(".art-wechsel").addEventListener("click", function () {
+            var k3 = karten.find(function (x) { return x.id === id; });
+            if (k3) {
+              k3.art = (k3.art || "text") === "vokabel" ? "text" : "vokabel";
+              beruehrt(k3); speichern(); zeichnen();
+            }
           });
 
           div.querySelector(".karte-weg").addEventListener("click", function () {
