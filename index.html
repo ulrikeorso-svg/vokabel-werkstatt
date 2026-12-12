@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Vokabel-Werkstatt</title>
-    <script>var VERSION = "3.5";
+    <script>var VERSION = "3.6";
     var ETIKETT = { fr: "Text fr.", de: "Deutsch", vokabeln: "Vokabeln" };</script>
     <style>
       :root { font-family: system-ui, sans-serif; color: #0f172a; background: #f8fafc; }
@@ -1038,6 +1038,37 @@
         ansicht = "texte";
         zeichnen();
       }
+      // ---------- Massen-Import ----------
+      var massenText = "";
+      var massenZeilen = null;
+      var massenArt = "text";
+      function massenSaeubern(s) {
+        s = s.replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim();
+        s = s.replace(/^\d+[\.\)]\s*/, "");
+        s = s.replace(/^[-–—•·▪◦*]+ */, "");
+        return s;
+      }
+      function massenMuell(s) {
+        var b = s.replace(/[^A-Za-z\u00c0-\u00ff\u0152\u0153\u017d\u017e]/g, "");
+        return b.length < 2;
+      }
+      function massenSprache(s) {
+        var fr = (s.match(/[àâçéèêëîïôùûœ’'«»]/g) || []).length +
+          (s.match(/\b(le|la|les|un|une|des|du|de|et|est|dans|pour|avec|sur|au|aux|qui|que|ne|pas|très|sans|chez|dont|sous)\b/ig) || []).length;
+        var en = (s.match(/\b(the|of|and|with|for|to|is|are|on|from|by|that|this|it|its|in|at|as)\b/ig) || []).length;
+        return en > fr ? "en" : "fr";
+      }
+      function massenParsen(text) {
+        var teile = text.split(/\n\s*\n/);
+        if (teile.length < 2) teile = text.split("\n");
+        var zeilen = [];
+        teile.forEach(function (t) {
+          var s = massenSaeubern(t);
+          if (!s || massenMuell(s)) return;
+          zeilen.push({ spr: massenSprache(s), fr: s, de: "" });
+        });
+        return zeilen;
+      }
       async function bildErsetzen(id, datei) {
         if (!datei || !datei.type || datei.type.indexOf("image/") !== 0) return;
         var roh = await dateiZuBild(datei);
@@ -1060,6 +1091,65 @@
         speichern();
         ansicht = "texte";
         zeichnen();
+      }
+
+      function zeichneMassen(el) {
+        var html = '<section class="abschnitt"><h2>📝 Massen-Import – Vorschau</h2>' +
+          '<p class="hilfe">Sprache je Zeile prüfen (EN-Zeilen sind grau, der rote Knopf wirft sie raus). Deutsch nachtragen (Definer), dann übernehmen.</p>' +
+          '<div class="tabelle-knoepfe" style="margin-bottom:10px;">' +
+          '<select id="massen-art" style="padding:7px 10px;border:1px solid #e2e8f0;border-radius:8px;"><option value="text"' + (massenArt === "text" ? " selected" : "") + '>Als 📄 Texte anlegen</option><option value="vokabel"' + (massenArt === "vokabel" ? " selected" : "") + '>Als 🔤 Vokabeln anlegen</option></select>' +
+          '<button id="btn-massen-auf">🧹 Aufräumen</button>' +
+          '<button id="btn-massen-en" style="background:#fee2e2;border:1px solid #fca5a5;color:#991b1b;">🗑 Englische entfernen</button>' +
+          '<button class="haupt-knopf" id="btn-massen-ok">Als Karten übernehmen →</button>' +
+          '<button id="btn-massen-zurueck">← Text ändern</button>' +
+          '</div><div class="tabelle-wrap"><table class="tabelle">' +
+          "<thead><tr><th>Spr.</th><th>Französisch (bereinigt)</th><th>🇩🇪 Deutsch</th><th></th></tr></thead><tbody>";
+        massenZeilen.forEach(function (z, i) {
+          html += "<tr" + (z.spr === "en" ? ' style="opacity:.55;"' : "") + ">" +
+            '<td><select class="m-spr" data-idx="' + i + '"><option value="fr"' + (z.spr === "fr" ? " selected" : "") + '>FR</option><option value="en"' + (z.spr === "en" ? " selected" : "") + '>EN</option></select></td>' +
+            '<td><input type="text" class="m-fr" data-idx="' + i + '" value="' + escAttr(z.fr) + '"></td>' +
+            '<td><input type="text" class="m-de" data-idx="' + i + '" value="' + escAttr(z.de) + '" placeholder="deutsch… (Definer)"></td>' +
+            '<td><button class="m-weg" data-idx="' + i + '" title="Zeile entfernen" style="color:#991b1b;">✕</button></td></tr>';
+        });
+        html += "</tbody></table></div></section>";
+        el.innerHTML = html;
+        el.querySelector("#btn-massen-zurueck").addEventListener("click", function () { massenZeilen = null; zeichnen(); });
+        el.querySelector("#btn-massen-auf").addEventListener("click", function () {
+          var neu = [];
+          massenZeilen.forEach(function (z) {
+            z.fr = massenSaeubern(z.fr || "");
+            if (!massenMuell(z.fr)) neu.push(z);
+          });
+          massenZeilen = neu; zeichnen();
+        });
+        el.querySelector("#btn-massen-en").addEventListener("click", function () {
+          massenZeilen = massenZeilen.filter(function (z) { return z.spr !== "en"; });
+          zeichnen();
+        });
+        el.querySelector("#btn-massen-ok").addEventListener("click", function () {
+          var neue = massenZeilen.filter(function (z) { return z.spr === "fr" && (z.fr.trim() || z.de.trim()); })
+            .map(function (z) {
+              var k = neueKarte(null, z.fr.trim(), z.de.trim(), aktiveKategorie || "");
+              k.art = massenArt; return k;
+            });
+          if (!neue.length) { alert("Keine FR-Zeilen zum Übernehmen."); return; }
+          karten = neue.concat(karten);
+          speichern(); massenZeilen = null; massenText = "";
+          zeichnen();
+        });
+        el.querySelector("#massen-art").addEventListener("change", function () { massenArt = this.value; });
+        el.querySelectorAll(".m-spr").forEach(function (sel) {
+          sel.addEventListener("change", function () { massenZeilen[+sel.getAttribute("data-idx")].spr = sel.value; zeichnen(); });
+        });
+        el.querySelectorAll(".m-fr").forEach(function (inp) {
+          inp.addEventListener("input", function () { massenZeilen[+inp.getAttribute("data-idx")].fr = inp.value; });
+        });
+        el.querySelectorAll(".m-de").forEach(function (inp) {
+          inp.addEventListener("input", function () { massenZeilen[+inp.getAttribute("data-idx")].de = inp.value; });
+        });
+        el.querySelectorAll(".m-weg").forEach(function (b) {
+          b.addEventListener("click", function () { massenZeilen.splice(+b.getAttribute("data-idx"), 1); zeichnen(); });
+        });
       }
 
       // ---------- Sonderzeichen ----------
@@ -1150,7 +1240,10 @@
         var anz = karten.filter(function (k) { return (k.art || "text") === (istVok ? "vokabel" : "text"); }).length;
         document.getElementById("zaehler").textContent =
           anz + (anz === 1 ? (istVok ? " Vokabel" : " Karte") : (istVok ? " Vokabeln" : " Karten"));
-        if (ansicht === "neu") { zeichneNeu(inhalt); return; }
+        if (ansicht === "neu") {
+          if (massenZeilen) { zeichneMassen(inhalt); } else { zeichneNeu(inhalt); }
+          return;
+        }
         zeichneKarten(inhalt);
       }
 
@@ -1173,6 +1266,11 @@
           'wird eine eigene Karte.</p>' +
           '<textarea id="ocr-feld" rows="6" placeholder="z. B.\nle restaurant\nl\u2019addition, s\u2019il vous pla\u00eet\n\u2026"></textarea>' +
           '<div style="margin-top:12px;"><button class="haupt-knopf" id="btn-ocr">Zeilen als Karten anlegen →</button></div>' +
+          '</section>' +
+          '<section class="abschnitt"><h2>3️⃣ Massen-Import: Text einfügen (optional)</h2>' +
+          '<p class="hilfe">Copyfish- oder sonstigen Text hier einfügen – auch gemischt Französisch/Englisch. Leere Zeilen trennen Einträge. In der Vorschau wird Englisch markiert und können Leerzeichen-/Grafik-Zeilen weggeworfen werden.</p>' +
+          '<textarea id="massen-feld" rows="8" placeholder="Text hier einfügen …"></textarea>' +
+          '<div style="margin-top:12px;"><button class="haupt-knopf" id="btn-massen-start">Vorschau erzeugen →</button></div>' +
           '</section>';
 
         var ablage = el.querySelector("#ablage");
@@ -1191,6 +1289,15 @@
           el.querySelector("#btn-ocr").disabled = !ocrText.trim();
         });
         el.querySelector("#btn-ocr").addEventListener("click", ausOcrErzeugen);
+
+        var massenFeld = el.querySelector("#massen-feld");
+        massenFeld.value = massenText;
+        massenFeld.addEventListener("input", function (e) { massenText = e.target.value; });
+        el.querySelector("#btn-massen-start").addEventListener("click", function () {
+          if (!massenText.trim()) { alert("Bitte zuerst Text einfügen."); return; }
+          massenZeilen = massenParsen(massenText);
+          zeichnen();
+        });
         el.querySelector("#btn-ocr").disabled = !ocrText.trim();
       }
 
