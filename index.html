@@ -1040,7 +1040,7 @@
       }
       // ---------- Massen-Import ----------
       var massenText = "";
-      var massenZeilen = null;
+      var massenTextDe = "";
       var massenArt = "text";
       function massenSaeubern(s) {
         s = s.replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim();
@@ -1105,71 +1105,6 @@
         zeichnen();
       }
 
-      function zeichneMassen(el) {
-        var html = '<section class="abschnitt"><h2>📝 Massen-Import – Vorschau</h2>' +
-          '<p class="hilfe">Sprache je Zeile prüfen (EN-Zeilen sind grau, der rote Knopf wirft sie raus). Deutsch nachtragen (Definer), dann übernehmen.</p>' +
-          '<div class="tabelle-knoepfe" style="margin-bottom:10px;">' +
-          '<button id="btn-massen-zurueck">← Text ändern</button>' +
-          '<select id="massen-art" style="padding:7px 10px;border:1px solid #e2e8f0;border-radius:8px;"><option value="text"' + (massenArt === "text" ? " selected" : "") + '>Als 📄 Texte anlegen</option><option value="vokabel"' + (massenArt === "vokabel" ? " selected" : "") + '>Als 🔤 Vokabeln anlegen</option></select>' +
-          '<button id="btn-massen-auf">🧹 Aufräumen</button>' +
-          '<button id="btn-massen-en" style="background:#fee2e2;border:1px solid #fca5a5;color:#991b1b;">🗑 Englische Zeilen entfernen</button>' +
-          '<button id="btn-massen-woerter" style="background:#fee2e2;border:1px solid #fca5a5;color:#991b1b;">✂ Englische Wörter entfernen</button>' +
-          '<button class="haupt-knopf" id="btn-massen-ok">Als Karten übernehmen →</button>' +
-          '</div><div class="tabelle-wrap"><table class="tabelle">' +
-          "<thead><tr><th>Spr.</th><th>Französisch (bereinigt)</th><th>🇩🇪 Deutsch</th><th></th></tr></thead><tbody>";
-        massenZeilen.forEach(function (z, i) {
-          html += "<tr" + (z.spr === "en" ? ' style="opacity:.55;"' : "") + ">" +
-            '<td><select class="m-spr" data-idx="' + i + '"><option value="fr"' + (z.spr === "fr" ? " selected" : "") + '>FR</option><option value="en"' + (z.spr === "en" ? " selected" : "") + '>EN</option></select></td>' +
-            '<td><input type="text" class="m-fr" data-idx="' + i + '" value="' + escAttr(z.fr) + '"></td>' +
-            '<td><input type="text" class="m-de" data-idx="' + i + '" value="' + escAttr(z.de) + '" placeholder="deutsch… (Definer)"></td>' +
-            '<td><button class="m-weg" data-idx="' + i + '" title="Zeile entfernen" style="color:#991b1b;">✕</button></td></tr>';
-        });
-        html += "</tbody></table></div></section>";
-        el.innerHTML = html;
-        el.querySelector("#btn-massen-zurueck").addEventListener("click", function () { massenZeilen = null; zeichnen(); });
-        el.querySelector("#btn-massen-auf").addEventListener("click", function () {
-          var neu = [];
-          massenZeilen.forEach(function (z) {
-            z.fr = massenSaeubern(z.fr || "");
-            if (!massenMuell(z.fr)) neu.push(z);
-          });
-          massenZeilen = neu; zeichnen();
-        });
-        el.querySelector("#btn-massen-en").addEventListener("click", function () {
-          massenZeilen = massenZeilen.filter(function (z) { return z.spr !== "en"; });
-          zeichnen();
-        });
-        el.querySelector("#btn-massen-woerter").addEventListener("click", function () {
-          massenZeilen.forEach(function (z) {
-            if (z.spr === "fr") z.fr = massenEnglischRaus(z.fr);
-          });
-          zeichnen();
-        });
-        el.querySelector("#btn-massen-ok").addEventListener("click", function () {
-          var neue = massenZeilen.filter(function (z) { return z.spr === "fr" && (z.fr.trim() || z.de.trim()); })
-            .map(function (z) {
-              var k = neueKarte(null, z.fr.trim(), z.de.trim(), aktiveKategorie || "");
-              k.art = massenArt; return k;
-            });
-          if (!neue.length) { alert("Keine FR-Zeilen zum Übernehmen."); return; }
-          karten = neue.concat(karten);
-          speichern(); massenZeilen = null; massenText = "";
-          zeichnen();
-        });
-        el.querySelector("#massen-art").addEventListener("change", function () { massenArt = this.value; });
-        el.querySelectorAll(".m-spr").forEach(function (sel) {
-          sel.addEventListener("change", function () { massenZeilen[+sel.getAttribute("data-idx")].spr = sel.value; zeichnen(); });
-        });
-        el.querySelectorAll(".m-fr").forEach(function (inp) {
-          inp.addEventListener("input", function () { massenZeilen[+inp.getAttribute("data-idx")].fr = inp.value; });
-        });
-        el.querySelectorAll(".m-de").forEach(function (inp) {
-          inp.addEventListener("input", function () { massenZeilen[+inp.getAttribute("data-idx")].de = inp.value; });
-        });
-        el.querySelectorAll(".m-weg").forEach(function (b) {
-          b.addEventListener("click", function () { massenZeilen.splice(+b.getAttribute("data-idx"), 1); zeichnen(); });
-        });
-      }
 
       // ---------- Sonderzeichen ----------
       function listenBereinigen(feld) {
@@ -1259,10 +1194,7 @@
         var anz = karten.filter(function (k) { return (k.art || "text") === (istVok ? "vokabel" : "text"); }).length;
         document.getElementById("zaehler").textContent =
           anz + (anz === 1 ? (istVok ? " Vokabel" : " Karte") : (istVok ? " Vokabeln" : " Karten"));
-        if (ansicht === "neu") {
-          if (massenZeilen) { zeichneMassen(inhalt); } else { zeichneNeu(inhalt); }
-          return;
-        }
+        if (ansicht === "neu") { zeichneNeu(inhalt); return; }
         zeichneKarten(inhalt);
       }
 
@@ -1279,18 +1211,18 @@
           '<div class="klein">PNG, JPG – mehrere gleichzeitig möglich</div>' +
           '<input type="file" id="datei-eingabe" accept="image/*" multiple style="display:none" />' +
           '</div></section>' +
-          '<section class="abschnitt">' +
-          '<h2>2️⃣ OCR-Text einfügen (optional)</h2>' +
-          '<p class="hilfe">Text von Online-OCR oder Copyfish hier einfügen – jede Zeile ' +
-          'wird eine eigene Karte.</p>' +
-          '<textarea id="ocr-feld" rows="6" placeholder="z. B.\nle restaurant\nl\u2019addition, s\u2019il vous pla\u00eet\n\u2026"></textarea>' +
-          '<div style="margin-top:12px;"><button class="haupt-knopf" id="btn-ocr">Zeilen als Karten anlegen →</button></div>' +
-          '</section>' +
-          '<section class="abschnitt"><h2>3️⃣ Massen-Import: Text einfügen (optional)</h2>' +
-          '<p class="hilfe">Copyfish- oder sonstigen Text hier einfügen – auch gemischt Französisch/Englisch. Leere Zeilen trennen Einträge. In der Vorschau wird Englisch markiert und können Leerzeichen-/Grafik-Zeilen weggeworfen werden.</p>' +
-          '<textarea id="massen-feld" rows="8" placeholder="Text hier einfügen …"></textarea>' +
-          '<div style="margin-top:12px;"><button class="haupt-knopf" id="btn-massen-start">Vorschau erzeugen →</button></div>' +
-          '</section>';
+          '<section class="abschnitt"><h2>2️⃣ Massen-Import: ganzer Text → EINE Karte</h2>' +
+          '<p class="hilfe">Copyfish- oder sonstigen Text einfügen – auch gemischt Französisch/Englisch. Das Feld lässt sich unten rechts größer ziehen. „✂" wirft die englischen Anteile raus, „🧹" räumt Leerzeichen, Nummern und Grafik-Zeilen auf. Es bleibt ALLES in einer Karte.</p>' +
+          '<textarea id="massen-feld" rows="12" style="resize:vertical;min-height:140px;" placeholder="Französischer Text (auch mit Englisch gemischt) …"></textarea>' +
+          '<label style="display:block;margin:10px 0 4px;font-size:12px;color:#475569;font-weight:600;">🇩🇪 Deutsch (optional, Definer)</label>' +
+          '<textarea id="massen-de" rows="5" style="resize:vertical;min-height:80px;" placeholder="Deutsche Übersetzung …"></textarea>' +
+          '<div class="tabelle-knoepfe" style="margin-top:12px;">' +
+          '<select id="massen-art" style="padding:7px 10px;border:1px solid #e2e8f0;border-radius:8px;"><option value="text">Als 📄 Texte anlegen</option><option value="vokabel">Als 🔤 Vokabeln anlegen</option></select>' +
+          '<button id="btn-massen-woerter" style="background:#fee2e2;border:1px solid #fca5a5;color:#991b1b;">✂ Englische Wörter entfernen</button>' +
+          '<button id="btn-massen-auf">🧹 Aufräumen</button>' +
+          '<button class="haupt-knopf" id="btn-massen-ok">Als Karte übernehmen →</button>' +
+          '<button id="btn-massen-leer">✕ Felder leeren</button>' +
+          '</div></section>';
 
         var ablage = el.querySelector("#ablage");
         var eingabe = el.querySelector("#datei-eingabe");
@@ -1301,23 +1233,39 @@
           e.preventDefault();
           bilderNeu(e.dataTransfer.files);
         });
-        var ocrFeld = el.querySelector("#ocr-feld");
-        ocrFeld.value = ocrText;
-        ocrFeld.addEventListener("input", function (e) {
-          ocrText = e.target.value;
-          el.querySelector("#btn-ocr").disabled = !ocrText.trim();
-        });
-        el.querySelector("#btn-ocr").addEventListener("click", ausOcrErzeugen);
-
         var massenFeld = el.querySelector("#massen-feld");
         massenFeld.value = massenText;
         massenFeld.addEventListener("input", function (e) { massenText = e.target.value; });
-        el.querySelector("#btn-massen-start").addEventListener("click", function () {
-          if (!massenText.trim()) { alert("Bitte zuerst Text einfügen."); return; }
-          massenZeilen = massenParsen(massenText);
+        var massenDe = el.querySelector("#massen-de");
+        massenDe.value = massenTextDe;
+        massenDe.addEventListener("input", function (e) { massenTextDe = e.target.value; });
+        el.querySelector("#massen-art").addEventListener("change", function () { massenArt = this.value; });
+        el.querySelector("#btn-massen-woerter").addEventListener("click", function () {
+          massenFeld.value = massenFeld.value.split("\n")
+            .map(function (z) { return massenEnglischRaus(z); }).join("\n");
+          massenText = massenFeld.value;
+        });
+        el.querySelector("#btn-massen-auf").addEventListener("click", function () {
+          massenFeld.value = massenFeld.value.split("\n").map(function (z) {
+            var s = massenSaeubern(z);
+            if (!s || massenMuell(s)) return "";
+            return s;
+          }).join("\n").replace(/\n{3,}/g, "\n\n").trim();
+          massenText = massenFeld.value;
+        });
+        el.querySelector("#btn-massen-ok").addEventListener("click", function () {
+          var fr = massenFeld.value.trim(), de = massenDe.value.trim();
+          if (!fr && !de) { alert("Bitte zuerst Text einfügen."); return; }
+          var k = neueKarte(null, fr, de, aktiveKategorie || "");
+          k.art = massenArt;
+          karten.unshift(k);
+          speichern();
+          massenFeld.value = ""; massenText = ""; massenDe.value = ""; massenTextDe = "";
           zeichnen();
         });
-        el.querySelector("#btn-ocr").disabled = !ocrText.trim();
+        el.querySelector("#btn-massen-leer").addEventListener("click", function () {
+          massenFeld.value = ""; massenText = ""; massenDe.value = ""; massenTextDe = "";
+        });
       }
 
       function tabelleVorbereiten() {
