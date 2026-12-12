@@ -1044,8 +1044,20 @@
       var massenArt = "text";
       function massenSaeubern(s) {
         s = s.replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim();
+        s = s.replace(/^[#*]+\s*/, "");
         s = s.replace(/^\d+[\.\)]\s*/, "");
         s = s.replace(/^[-–—•·▪◦*]+ */, "");
+        return s;
+      }
+      function massenEnglischRaus(s) {
+        var en = /\b(I|you|he|she|we|they|them|their|his|her|its|my|your|our|me|us|him|know|knew|known|would|will|shall|can|could|may|might|must|do|does|did|done|have|has|had|been|was|were|am|that|this|these|those|there|here|what|which|who|whom|when|where|why|how|not|yes|with|without|about|after|before|between|during|under|over|again|also|very|more|most|some|any|each|every|other|another|same|such|than|then|too|only|just|now|and|the|of|to|for|present|past|future|perfect|pluperfect|imperfect|conditional|subjunctive|imperative|participle|infinitive|passive|active|tense|singular|plural|masculine|feminine|example|verb|verbs)\b/gi;
+        s = s.replace(en, "");
+        s = s.replace(/(^|\s)\/(?=\s|$)/g, "$1");
+        s = s.replace(/\s+([,;:.!?])/g, "$1");
+        s = s.replace(/([,;:])\s*\1+/g, "$1 ");
+        s = s.replace(/\(\s*\)/g, "");
+        s = s.replace(/\s{2,}/g, " ").trim();
+        s = s.replace(/^[,;:.!?\/\-\s]+/, "").trim();
         return s;
       }
       function massenMuell(s) {
@@ -1097,11 +1109,12 @@
         var html = '<section class="abschnitt"><h2>📝 Massen-Import – Vorschau</h2>' +
           '<p class="hilfe">Sprache je Zeile prüfen (EN-Zeilen sind grau, der rote Knopf wirft sie raus). Deutsch nachtragen (Definer), dann übernehmen.</p>' +
           '<div class="tabelle-knoepfe" style="margin-bottom:10px;">' +
+          '<button id="btn-massen-zurueck">← Text ändern</button>' +
           '<select id="massen-art" style="padding:7px 10px;border:1px solid #e2e8f0;border-radius:8px;"><option value="text"' + (massenArt === "text" ? " selected" : "") + '>Als 📄 Texte anlegen</option><option value="vokabel"' + (massenArt === "vokabel" ? " selected" : "") + '>Als 🔤 Vokabeln anlegen</option></select>' +
           '<button id="btn-massen-auf">🧹 Aufräumen</button>' +
-          '<button id="btn-massen-en" style="background:#fee2e2;border:1px solid #fca5a5;color:#991b1b;">🗑 Englische entfernen</button>' +
+          '<button id="btn-massen-en" style="background:#fee2e2;border:1px solid #fca5a5;color:#991b1b;">🗑 Englische Zeilen entfernen</button>' +
+          '<button id="btn-massen-woerter" style="background:#fee2e2;border:1px solid #fca5a5;color:#991b1b;">✂ Englische Wörter entfernen</button>' +
           '<button class="haupt-knopf" id="btn-massen-ok">Als Karten übernehmen →</button>' +
-          '<button id="btn-massen-zurueck">← Text ändern</button>' +
           '</div><div class="tabelle-wrap"><table class="tabelle">' +
           "<thead><tr><th>Spr.</th><th>Französisch (bereinigt)</th><th>🇩🇪 Deutsch</th><th></th></tr></thead><tbody>";
         massenZeilen.forEach(function (z, i) {
@@ -1124,6 +1137,12 @@
         });
         el.querySelector("#btn-massen-en").addEventListener("click", function () {
           massenZeilen = massenZeilen.filter(function (z) { return z.spr !== "en"; });
+          zeichnen();
+        });
+        el.querySelector("#btn-massen-woerter").addEventListener("click", function () {
+          massenZeilen.forEach(function (z) {
+            if (z.spr === "fr") z.fr = massenEnglischRaus(z.fr);
+          });
           zeichnen();
         });
         el.querySelector("#btn-massen-ok").addEventListener("click", function () {
