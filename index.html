@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Vokabel-Werkstatt</title>
-    <script>var VERSION = "3.6";
+    <script>var VERSION = "3.7";
     var ETIKETT = { fr: "Text fr.", de: "Deutsch", vokabeln: "Vokabeln" };</script>
     <style>
       :root { font-family: system-ui, sans-serif; color: #0f172a; background: #f8fafc; }
@@ -215,6 +215,8 @@
           <button id="reiter-neu">+ Hinzufügen</button>
           <button id="reiter-karten" class="aktiv">📄 Texte</button>
           <button id="reiter-vokabeln">🔤 Vokabeln</button>
+          <button id="reiter-geschichten">📖 Geschichten</button>
+          <button id="reiter-phrasen">💬 Kurzphrasen</button>
         </div>
       </div>
     </header>
@@ -239,8 +241,11 @@
       var KAT_KEY = "vokabel-werkstatt-kategorien";
       var karten = [];
       var kategorien = [];
-      var ansicht = "texte"; // "texte" | "vokabeln" | "neu"
+      var ansicht = "texte"; // "texte" | "vokabeln" | "geschichten" | "phrasen" | "neu"
       var tagFilter = null;
+      var ARTEN = { texte: "text", vokabeln: "vokabel", geschichten: "geschichte", phrasen: "phrase" };
+      var ART_NAMEN = { text: "📄 Texte", vokabel: "🔤 Vokabeln", geschichte: "📖 Kurzgeschichten", phrase: "💬 Kurzphrasen" };
+      var neuArt = "text";
       var aktiveKategorie = null; // null = alle
       var filter = "";
       var ocrText = "";
@@ -329,6 +334,32 @@
         });
       }
 
+      function frageText(titel, hinweis, vorlage) {
+        return new Promise(function (resolve) {
+          var hg = baue("div", "modal-hg");
+          var box = baue("div", "modal-box");
+          hg.appendChild(box);
+          box.appendChild(baue("h2", "", titel));
+          box.appendChild(baue("p", "hilfe", hinweis));
+          var inp = document.createElement("input");
+          inp.type = "text"; inp.value = vorlage || "";
+          inp.style.cssText = "width:100%;padding:9px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px;box-sizing:border-box;margin:8px 0;";
+          box.appendChild(inp);
+          var leiste = baue("div", "modal-knoepfe");
+          var ok = baue("button", "haupt-knopf", "Übernehmen");
+          var abbr = baue("button", "sek-knopf", "Abbrechen");
+          leiste.appendChild(ok); leiste.appendChild(abbr);
+          box.appendChild(leiste);
+          function fertig(w) { hg.remove(); resolve(w); }
+          ok.addEventListener("click", function () { fertig(inp.value); });
+          abbr.addEventListener("click", function () { fertig(null); });
+          hg.addEventListener("click", function (e) { if (e.target === hg) fertig(null); });
+          inp.addEventListener("keydown", function (e) { if (e.key === "Enter") fertig(inp.value); });
+          document.body.appendChild(hg);
+          inp.focus(); inp.select();
+        });
+      }
+
       // --- Statusanzeige in der Kopfzeile ---
       function statusAktualisieren() {
         var el = document.getElementById("speicher-status");
@@ -351,7 +382,7 @@
       function neueKarte(bild, fr, de, kat, vok, vde) {
         var jetzt = Date.now();
         return { id: neueId(), bild: bild, fr: fr, de: de, kategorie: kat || "", vokabeln: vok || "", vokabelnDe: vde || "",
-          art: ansicht === "vokabeln" ? "vokabel" : "text", tags: "",
+          art: ARTEN[ansicht] || neuArt, tags: "",
           erstellt: jetzt, geaendert: jetzt };
       }
       function bereinige(k) {
@@ -364,7 +395,7 @@
           kategorie: typeof k.kategorie === "string" ? k.kategorie : "",
           vokabeln: typeof k.vokabeln === "string" ? k.vokabeln : "",
           vokabelnDe: typeof k.vokabelnDe === "string" ? k.vokabelnDe : "",
-          art: k.art === "vokabel" ? "vokabel" : "text",
+          art: ["text", "vokabel", "geschichte", "phrase"].indexOf(k.art) >= 0 ? k.art : "text",
           tags: typeof k.tags === "string" ? k.tags : "",
           audio: typeof k.audio === "string" ? k.audio : "",
           erstellt: typeof k.erstellt === "number" ? k.erstellt : Date.now(),
@@ -1031,7 +1062,7 @@
           var roh = await dateiZuBild(liste[j]);
           var klein = await verkleinern(roh);
           neue.push({ id: neueId(), bild: klein, fr: "", de: "",
-            kategorie: aktiveKategorie || "", erstellt: Date.now(), geaendert: Date.now() });
+            kategorie: aktiveKategorie || "", art: neuArt, erstellt: Date.now(), geaendert: Date.now() });
         }
         karten = neue.concat(karten);
         speichern();
@@ -1190,10 +1221,12 @@
       // ---------- Zeichnen ----------
       function zeichnen() {
         var inhalt = document.getElementById("inhalt");
-        var istVok = ansicht === "vokabeln";
-        var anz = karten.filter(function (k) { return (k.art || "text") === (istVok ? "vokabel" : "text"); }).length;
+        var zielArt = ARTEN[ansicht] || "text";
+        var anz = karten.filter(function (k) { return (k.art || "text") === zielArt; }).length;
+        var eins = { text: "Karte", vokabel: "Vokabel", geschichte: "Kurzgeschichte", phrase: "Kurzphrase" }[zielArt];
+        var mehr = { text: "Karten", vokabel: "Vokabeln", geschichte: "Kurzgeschichten", phrase: "Kurzphrasen" }[zielArt];
         document.getElementById("zaehler").textContent =
-          anz + (anz === 1 ? (istVok ? " Vokabel" : " Karte") : (istVok ? " Vokabeln" : " Karten"));
+          anz + (anz === 1 ? " " + eins : " " + mehr);
         if (ansicht === "neu") { zeichneNeu(inhalt); return; }
         zeichneKarten(inhalt);
       }
@@ -1202,6 +1235,11 @@
         el.innerHTML =
           '<section class="abschnitt">' +
           '<h2>1️⃣ Bild(er) einfügen</h2>' +
+          '<div style="margin:0 0 10px;"><span style="font-size:12px;color:#475569;font-weight:600;">Neue Karten anlegen als:</span> ' +
+          '<select id="neu-art" style="padding:7px 10px;border:1px solid #e2e8f0;border-radius:8px;">' +
+          ["text", "vokabel", "geschichte", "phrase"].map(function (a) {
+            return '<option value="' + a + '"' + (neuArt === a ? " selected" : "") + '>' + ART_NAMEN[a] + '</option>';
+          }).join("") + '</select></div>' +
           '<p class="hilfe">Wähle eine oder mehrere Bilddateien aus – oder ziehe sie hierher. ' +
           'Pro Bild entsteht eine Karte' +
           (aktiveKategorie ? ' in der Kategorie „' + escHtml(aktiveKategorie) + '“' : "") + '.</p>' +
@@ -1217,12 +1255,17 @@
           '<label style="display:block;margin:10px 0 4px;font-size:12px;color:#475569;font-weight:600;">🇩🇪 Deutsch (optional, Definer)</label>' +
           '<textarea id="massen-de" rows="5" style="resize:vertical;min-height:80px;" placeholder="Deutsche Übersetzung …"></textarea>' +
           '<div class="tabelle-knoepfe" style="margin-top:12px;">' +
-          '<select id="massen-art" style="padding:7px 10px;border:1px solid #e2e8f0;border-radius:8px;"><option value="text">Als 📄 Texte anlegen</option><option value="vokabel">Als 🔤 Vokabeln anlegen</option></select>' +
+          '<select id="massen-art" style="padding:7px 10px;border:1px solid #e2e8f0;border-radius:8px;">' +
+          ["text", "vokabel", "geschichte", "phrase"].map(function (a) {
+            return '<option value="' + a + '"' + (massenArt === a ? " selected" : "") + '>Als ' + ART_NAMEN[a] + ' anlegen</option>';
+          }).join("") + '</select>' +
           '<button id="btn-massen-woerter" style="background:#fee2e2;border:1px solid #fca5a5;color:#991b1b;">✂ Englische Wörter entfernen</button>' +
           '<button id="btn-massen-auf">🧹 Aufräumen</button>' +
           '<button class="haupt-knopf" id="btn-massen-ok">Als Karte übernehmen →</button>' +
           '<button id="btn-massen-leer">✕ Felder leeren</button>' +
           '</div></section>';
+
+        el.querySelector("#neu-art").addEventListener("change", function () { neuArt = this.value; });
 
         var ablage = el.querySelector("#ablage");
         var eingabe = el.querySelector("#datei-eingabe");
@@ -1365,8 +1408,9 @@
 
       function zeichneKarten(el) {
         var istVok = ansicht === "vokabeln";
+        var zielArt = ARTEN[ansicht] || "text";
         var sichtbare = karten.filter(function (k) {
-          if ((k.art || "text") !== (istVok ? "vokabel" : "text")) return false;
+          if ((k.art || "text") !== zielArt) return false;
           if (aktiveKategorie !== null && (k.kategorie || "") !== aktiveKategorie) return false;
           if (tagFilter && (k.tags || "").split(",").map(function (t) { return t.trim(); }).indexOf(tagFilter) < 0) return false;
           if (!filter) return true;
@@ -1420,7 +1464,7 @@
           sichtbare.forEach(function (k) {
             var gleiche = karten.filter(function (x) { return (x.art || "text") === (k.art || "text"); });
             var nr = gleiche.length - gleiche.indexOf(k);
-            var vokBlock = istVok ? "" :
+            var vokBlock = (zielArt === "vokabel" || zielArt === "phrase") ? "" :
               '<div class="trenner" role="separator"></div>' +
               '<div class="vok-gruppe">' +
               '<div class="vok-titel">' + ETIKETT.vokabeln + '</div>' +
@@ -1457,8 +1501,11 @@
                   '<button class="loeschen audio-weg" title="Audio entfernen">Audio entfernen</button>'
                 : '<label class="loeschen audio-hinzu" title="Audio hinzufügen (z. B. MP3)">Audio hinzufügen' +
                   '<input type="file" accept="audio/*" class="audio-neu-input" style="display:none"></label>') +
-              '<button class="loeschen art-wechsel" title="Karte in den anderen Bereich verschieben">' +
-              ((k.art || "text") === "vokabel" ? "→ Texte" : "→ Vokabel") + '</button>' +
+              '<span style="font-size:12px;color:#94a3b8;">Bereich:</span>' +
+              '<select class="art-wahl" title="Karte in einen anderen Bereich verschieben" style="font-size:12px;padding:4px 6px;border:1px solid #e2e8f0;border-radius:8px;">' +
+              ["text", "vokabel", "geschichte", "phrase"].map(function (a) {
+                return '<option value="' + a + '"' + ((k.art || "text") === a ? " selected" : "") + '>' + ART_NAMEN[a] + '</option>';
+              }).join("") + '</select>' +
               '<button class="loeschen karte-weg">🗑️ Karte löschen</button></div>' +
               "</div>";
           });
@@ -1494,21 +1541,21 @@
         el.querySelectorAll("button[data-umbenennen]").forEach(function (b) {
           b.addEventListener("click", function () {
             var alt = b.getAttribute("data-umbenennen");
-            var neu = prompt("Kategorie umbenennen (Überkategorie mit „>“ möglich, z. B. „FB-Seite > Kategorie“):", alt);
-            if (!neu) return;
-            neu = neu.trim();
-            if (!neu || neu === alt) return;
-            if (kategorien.indexOf(neu) >= 0) {
-              alert("Diese Kategorie gibt es schon.");
-              return;
-            }
-            kategorien = kategorien.map(function (k) { return k === alt ? neu : k; });
-            karten.forEach(function (k) {
-              if (k.kategorie === alt) { k.kategorie = neu; beruehrt(k); }
+            frageText("Kategorie umbenennen", "Überkategorie mit „>“ möglich, z. B. „FB-Seite > Kategorie“:", alt).then(function (roh) {
+              var neu = (roh || "").trim();
+              if (!neu || neu === alt) return;
+              if (kategorien.indexOf(neu) >= 0) {
+                alert("Diese Kategorie gibt es schon.");
+                return;
+              }
+              kategorien = kategorien.map(function (k) { return k === alt ? neu : k; });
+              karten.forEach(function (k) {
+                if (k.kategorie === alt) { k.kategorie = neu; beruehrt(k); }
+              });
+              if (aktiveKategorie === alt) aktiveKategorie = neu;
+              speichern();
+              zeichnen();
             });
-            if (aktiveKategorie === alt) aktiveKategorie = neu;
-            speichern();
-            zeichnen();
           });
         });
 
@@ -1645,15 +1692,13 @@
             k.kategorie = wahl.value;
             beruehrt(k);
             speichern();
-            zeichnen();
+            // bewusst kein zeichnen(): schneller bei vielen Karten
           });
 
-          div.querySelector(".art-wechsel").addEventListener("click", function () {
-            var k3 = karten.find(function (x) { return x.id === id; });
-            if (k3) {
-              k3.art = (k3.art || "text") === "vokabel" ? "text" : "vokabel";
-              beruehrt(k3); speichern(); zeichnen();
-            }
+          var artWahl = div.querySelector(".art-wahl");
+          if (artWahl) artWahl.addEventListener("change", function () {
+            var k4 = karten.find(function (x) { return x.id === id; });
+            if (k4) { k4.art = artWahl.value; beruehrt(k4); speichern(); zeichnen(); }
           });
 
           div.querySelector(".karte-weg").addEventListener("click", function () {
@@ -1675,6 +1720,12 @@
       document.getElementById("reiter-vokabeln").addEventListener("click", function () {
         ansicht = "vokabeln"; umschalten(this); zeichnen();
       });
+      document.getElementById("reiter-geschichten").addEventListener("click", function () {
+        ansicht = "geschichten"; umschalten(this); zeichnen();
+      });
+      document.getElementById("reiter-phrasen").addEventListener("click", function () {
+        ansicht = "phrasen"; umschalten(this); zeichnen();
+      });
       document.getElementById("zoom-zu").addEventListener("click", function () {
         document.getElementById("zoom-hg").classList.add("versteckt");
       });
@@ -1682,9 +1733,8 @@
         if (e.target === this) this.classList.add("versteckt");
       });
       function umschalten(btn) {
-        document.getElementById("reiter-neu").classList.remove("aktiv");
-        document.getElementById("reiter-karten").classList.remove("aktiv");
-        document.getElementById("reiter-vokabeln").classList.remove("aktiv");
+        ["reiter-neu", "reiter-karten", "reiter-vokabeln", "reiter-geschichten", "reiter-phrasen"]
+          .forEach(function (id) { document.getElementById(id).classList.remove("aktiv"); });
         btn.classList.add("aktiv");
       }
 
