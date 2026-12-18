@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Vokabel-Werkstatt</title>
-    <script>var VERSION = "3.7";
+    <script>var VERSION = "3.8";
     var ETIKETT = { fr: "Text fr.", de: "Deutsch", vokabeln: "Vokabeln" };</script>
     <style>
       :root { font-family: system-ui, sans-serif; color: #0f172a; background: #f8fafc; }
@@ -216,7 +216,7 @@
           <button id="reiter-karten" class="aktiv">📄 Texte</button>
           <button id="reiter-vokabeln">🔤 Vokabeln</button>
           <button id="reiter-geschichten">📖 Geschichten</button>
-          <button id="reiter-phrasen">💬 Kurzphrasen</button>
+          <button id="reiter-phrasen">💬 Phrasensätze</button>
         </div>
       </div>
     </header>
@@ -231,6 +231,7 @@
       <div>
         <img id="zoom-bild" alt="Vergrößertes Bild" />
         <div style="text-align:center; margin-top:10px;">
+          <button id="zoom-kopie">📋 Kopieren</button>
           <button id="zoom-zu">Schließen</button>
         </div>
       </div>
@@ -244,7 +245,7 @@
       var ansicht = "texte"; // "texte" | "vokabeln" | "geschichten" | "phrasen" | "neu"
       var tagFilter = null;
       var ARTEN = { texte: "text", vokabeln: "vokabel", geschichten: "geschichte", phrasen: "phrase" };
-      var ART_NAMEN = { text: "📄 Texte", vokabel: "🔤 Vokabeln", geschichte: "📖 Kurzgeschichten", phrase: "💬 Kurzphrasen" };
+      var ART_NAMEN = { text: "📄 Texte", vokabel: "🔤 Vokabeln", geschichte: "📖 Kurzgeschichten", phrase: "💬 Phrasensätze" };
       var neuArt = "text";
       var aktiveKategorie = null; // null = alle
       var filter = "";
@@ -359,6 +360,34 @@
           inp.focus(); inp.select();
         });
       }
+
+      function bildDownload(src) {
+        var a = document.createElement("a");
+        a.href = src; a.download = "vokabelbild.png";
+        document.body.appendChild(a); a.click(); a.remove();
+      }
+      function bildKopieren() {
+        var src = document.getElementById("zoom-bild").src;
+        if (!src) return;
+        var img = new Image();
+        img.onload = function () {
+          var c = document.createElement("canvas");
+          c.width = img.naturalWidth; c.height = img.naturalHeight;
+          c.getContext("2d").drawImage(img, 0, 0);
+          c.toBlob(function (blob) {
+            if (navigator.clipboard && navigator.clipboard.write && window.ClipboardItem) {
+              navigator.clipboard.write([new ClipboardItem({ "image/png": blob })])
+                .then(function () { alert("📋 Bild ist in der Zwischenablage."); })
+                .catch(function () { bildDownload(src); alert("Kopieren nicht möglich – das Bild wurde als Download gesichert."); });
+            } else {
+              bildDownload(src);
+              alert("Kopieren nicht möglich – das Bild wurde als Download gesichert.");
+            }
+          }, "image/png");
+        };
+        img.src = src;
+      }
+      document.getElementById("zoom-kopie").addEventListener("click", bildKopieren);
 
       // --- Statusanzeige in der Kopfzeile ---
       function statusAktualisieren() {
@@ -1051,23 +1080,44 @@
           img.src = dataUrl;
         });
       }
+      // ---------- Bilder-Stapel im Hinzufügen-Bereich ----------
+      var stapel = [];
+      var stapelIdx = 0;
+      var neuKat = null; // null = der links gewählten Kategorie folgen
+      function ansichtZuArt(art) {
+        return { text: "texte", vokabel: "vokabeln", geschichte: "geschichten", phrase: "phrasen" }[art] || "texte";
+      }
+      function ansichtWechseln(a) {
+        ansicht = a;
+        var id = { texte: "reiter-karten", vokabeln: "reiter-vokabeln", geschichten: "reiter-geschichten", phrasen: "reiter-phrasen" }[a] || "reiter-karten";
+        umschalten(document.getElementById(id));
+        zeichnen();
+      }
       async function bilderNeu(dateien) {
         var liste = [];
         for (var i = 0; i < dateien.length; i++) {
           if (dateien[i].type && dateien[i].type.indexOf("image/") === 0) liste.push(dateien[i]);
         }
         if (!liste.length) return;
-        var neue = [];
         for (var j = 0; j < liste.length; j++) {
           var roh = await dateiZuBild(liste[j]);
           var klein = await verkleinern(roh);
-          neue.push({ id: neueId(), bild: klein, fr: "", de: "",
-            kategorie: aktiveKategorie || "", art: neuArt, erstellt: Date.now(), geaendert: Date.now() });
+          stapel.push(klein);
         }
-        karten = neue.concat(karten);
-        speichern();
-        ansicht = "texte";
+        stapelIdx = 0;
         zeichnen();
+      }
+      function stapelAnlegen() {
+        if (!stapel.length) return;
+        var kat = (neuKat === null ? (aktiveKategorie || "") : neuKat);
+        var neue = stapel.map(function (bild) {
+          return { id: neueId(), bild: bild, fr: "", de: "",
+            kategorie: kat, art: neuArt, erstellt: Date.now(), geaendert: Date.now() };
+        });
+        karten = neue.concat(karten);
+        stapel = []; stapelIdx = 0;
+        speichern();
+        ansichtWechseln(ansichtZuArt(neuArt));
       }
       // ---------- Massen-Import ----------
       var massenText = "";
@@ -1223,8 +1273,8 @@
         var inhalt = document.getElementById("inhalt");
         var zielArt = ARTEN[ansicht] || "text";
         var anz = karten.filter(function (k) { return (k.art || "text") === zielArt; }).length;
-        var eins = { text: "Karte", vokabel: "Vokabel", geschichte: "Kurzgeschichte", phrase: "Kurzphrase" }[zielArt];
-        var mehr = { text: "Karten", vokabel: "Vokabeln", geschichte: "Kurzgeschichten", phrase: "Kurzphrasen" }[zielArt];
+        var eins = { text: "Karte", vokabel: "Vokabel", geschichte: "Kurzgeschichte", phrase: "Phrasensatz" }[zielArt];
+        var mehr = { text: "Karten", vokabel: "Vokabeln", geschichte: "Kurzgeschichten", phrase: "Phrasensätze" }[zielArt];
         document.getElementById("zaehler").textContent =
           anz + (anz === 1 ? " " + eins : " " + mehr);
         if (ansicht === "neu") { zeichneNeu(inhalt); return; }
@@ -1232,23 +1282,46 @@
       }
 
       function zeichneNeu(el) {
+        var katWahl = katSelect(neuKat === null ? (aktiveKategorie || "") : neuKat, ' id="neu-kat"');
+        var bildHtml = stapel.length
+          ? '<img src="' + stapel[stapelIdx] + '" style="max-height:300px;max-width:100%;border-radius:8px;border:1px solid #e2e8f0;" alt="Großansicht" />'
+          : '<div style="color:#94a3b8;font-size:13px;padding:40px 10px;text-align:center;">Noch keine Bilder ausgewählt.<br>Links Bilder einfügen – hier siehst du sie dann groß.</div>';
+        var daumen = "";
+        if (stapel.length > 1) {
+          daumen = '<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">';
+          stapel.forEach(function (b, i) {
+            daumen += '<img src="' + b + '" data-stapel="' + i + '" style="height:56px;border-radius:6px;cursor:pointer;border:2px solid ' +
+              (i === stapelIdx ? "#4f46e5" : "transparent") + '" alt="Miniatur" />';
+          });
+          daumen += "</div>";
+        }
         el.innerHTML =
           '<section class="abschnitt">' +
           '<h2>1️⃣ Bild(er) einfügen</h2>' +
-          '<div style="margin:0 0 10px;"><span style="font-size:12px;color:#475569;font-weight:600;">Neue Karten anlegen als:</span> ' +
+          '<div class="tabelle-knoepfe" style="margin:0 0 12px;">' +
+          '<span style="font-size:12px;color:#475569;font-weight:600;">Wo hingehen die Karten?</span>' +
           '<select id="neu-art" style="padding:7px 10px;border:1px solid #e2e8f0;border-radius:8px;">' +
           ["text", "vokabel", "geschichte", "phrase"].map(function (a) {
             return '<option value="' + a + '"' + (neuArt === a ? " selected" : "") + '>' + ART_NAMEN[a] + '</option>';
-          }).join("") + '</select></div>' +
-          '<p class="hilfe">Wähle eine oder mehrere Bilddateien aus – oder ziehe sie hierher. ' +
-          'Pro Bild entsteht eine Karte' +
-          (aktiveKategorie ? ' in der Kategorie „' + escHtml(aktiveKategorie) + '“' : "") + '.</p>' +
-          '<div class="ablage" id="ablage">' +
-          '<div class="gross">🖼️</div>' +
-          '<div class="titel">Dateien hierher ziehen oder klicken</div>' +
-          '<div class="klein">PNG, JPG – mehrere gleichzeitig möglich</div>' +
+          }).join("") + '</select>' +
+          katWahl +
+          (stapel.length
+            ? '<button class="haupt-knopf" id="btn-stapel-ok">🖼 ' + stapel.length + (stapel.length === 1 ? " Karte anlegen" : " Karten anlegen") + ' →</button>'
+            : "") +
+          '</div>' +
+          '<div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap;">' +
+          '<div style="flex:0 0 220px;">' +
+          '<div class="ablage" id="ablage" style="padding:18px;">' +
+          '<div class="gross" style="font-size:26px;">🖼️</div>' +
+          '<div class="titel">Bilder einfügen</div>' +
+          '<div class="klein">klicken oder hierher ziehen</div>' +
           '<input type="file" id="datei-eingabe" accept="image/*" multiple style="display:none" />' +
-          '</div></section>' +
+          '</div></div>' +
+          '<div style="flex:1 1 280px;min-width:240px;">' + bildHtml + daumen +
+          (stapel.length
+            ? '<div class="tabelle-knoepfe" style="margin-top:10px;"><button id="btn-stapel-weg">✕ Dieses Bild aus der Auswahl entfernen</button></div>'
+            : "") +
+          '</div></div></section>' +
           '<section class="abschnitt"><h2>2️⃣ Massen-Import: ganzer Text → EINE Karte</h2>' +
           '<p class="hilfe">Copyfish- oder sonstigen Text einfügen – auch gemischt Französisch/Englisch. Das Feld lässt sich unten rechts größer ziehen. „✂" wirft die englischen Anteile raus, „🧹" räumt Leerzeichen, Nummern und Grafik-Zeilen auf. Es bleibt ALLES in einer Karte.</p>' +
           '<textarea id="massen-feld" rows="12" style="resize:vertical;min-height:140px;" placeholder="Französischer Text (auch mit Englisch gemischt) …"></textarea>' +
@@ -1266,6 +1339,19 @@
           '</div></section>';
 
         el.querySelector("#neu-art").addEventListener("change", function () { neuArt = this.value; });
+        var neuKatSel = el.querySelector("#neu-kat");
+        if (neuKatSel) neuKatSel.addEventListener("change", function () { neuKat = this.value; });
+        var stapelOk = el.querySelector("#btn-stapel-ok");
+        if (stapelOk) stapelOk.addEventListener("click", stapelAnlegen);
+        var stapelWeg = el.querySelector("#btn-stapel-weg");
+        if (stapelWeg) stapelWeg.addEventListener("click", function () {
+          stapel.splice(stapelIdx, 1);
+          if (stapelIdx >= stapel.length) stapelIdx = Math.max(0, stapel.length - 1);
+          zeichnen();
+        });
+        el.querySelectorAll("img[data-stapel]").forEach(function (d) {
+          d.addEventListener("click", function () { stapelIdx = +d.getAttribute("data-stapel"); zeichnen(); });
+        });
 
         var ablage = el.querySelector("#ablage");
         var eingabe = el.querySelector("#datei-eingabe");
@@ -1419,8 +1505,9 @@
                  (k.de || "").toLowerCase().indexOf(f) >= 0;
         });
 
-        // Seitenliste: Kategorienamen, nach Überkategorie gruppiert
+        // Seitenliste: Suche + Kategorienamen, nach Überkategorie gruppiert
         var liste = '<div class="seitenliste">';
+        liste += '<input class="suche" id="suchfeld" placeholder="🔍 Suchen…" value="' + escAttr(filter) + '" />';
         liste += '<button class="kat' + (aktiveKategorie === null ? " aktiv" : "") + '" data-kat="__alle__">Alle</button>';
         var gr = kategorieGruppen();
         gr.folge.forEach(function (ueber) {
@@ -1435,26 +1522,29 @@
         liste += '<div class="kat-neu"><input type="text" id="neue-kat" placeholder="Seite > Kategorie…">' +
           '<button id="btn-neue-kat" title="Kategorie hinzufügen">+</button></div>';
         liste += '<div style="font-size:10px;color:#94a3b8;margin-top:6px;line-height:1.4;">Tipp: „Seite &gt; Kategorie“ (mit „&gt;“) legt eine Überkategorie an, z. B. „FB-Seite &gt; Tiere“ – sie erscheint dann als Überschrift über den Kategorien in dieser Liste.</div>';
-        liste += "</div>";
 
+        // Markierungen: alphabetisch, klickbar (Filter), umbenennbar, löschbar
         var alleTags = [];
         karten.forEach(function (k) {
           (k.tags || "").split(",").forEach(function (t) {
             t = t.trim(); if (t && alleTags.indexOf(t) < 0) alleTags.push(t);
           });
         });
-        var chips = "";
-        if (alleTags.length) {
-          chips = '<div class="tag-leiste">';
-          alleTags.forEach(function (t) {
-            chips += '<button class="tag-chip' + (tagFilter === t ? " aktiv" : "") + '" data-tag="' + escAttr(t) + '">🏷 ' + escHtml(t) + '</button>';
-          });
-          chips += '</div>';
+        alleTags.sort(function (a, b) { return a.toLowerCase().localeCompare(b.toLowerCase(), "de"); });
+        liste += '<div class="kat-gruppe" style="margin-top:14px;">🏷 Markierungen</div>';
+        if (!alleTags.length) {
+          liste += '<div style="font-size:11px;color:#94a3b8;padding:2px 6px;">Noch keine – vergib sie im Kartenfuß.</div>';
         }
+        alleTags.forEach(function (t) {
+          liste += '<div class="kat-eintrag"><button class="kat tag-name' + (tagFilter === t ? " aktiv" : "") +
+            '" data-tag="' + escAttr(t) + '" title="Als Filter anklicken">🏷 ' + escHtml(t) + '</button>' +
+            '<button class="kat-klein" data-tag-ren="' + escAttr(t) + '" title="Markierung umbenennen">✎</button>' +
+            '<button class="kat-klein rot" data-tag-weg="' + escAttr(t) + '" title="Von allen Karten entfernen">🗑</button></div>';
+        });
+        liste += "</div>";
+
         var wrap = '<div class="listen-wrap">' +
-          '<div class="karten-spalte">' +
-          '<input class="suche" id="suchfeld" placeholder="🔍 Suchen (französisch oder deutsch)…" value="' +
-          escAttr(filter) + '" />' + chips;
+          '<div class="karten-spalte">';
 
         if (!sichtbare.length) {
           wrap += '<div class="leer"><p style="font-weight:600;margin:0 0 4px;">Keine Karten' +
@@ -1571,6 +1661,45 @@
             if (aktiveKategorie === kat) aktiveKategorie = null;
             speichern();
             zeichnen();
+          });
+        });
+
+        // Markierungen: Filter, umbenennen, entfernen
+        el.querySelectorAll(".tag-name").forEach(function (b) {
+          b.addEventListener("click", function () {
+            var t = b.getAttribute("data-tag");
+            tagFilter = tagFilter === t ? null : t;
+            zeichnen();
+          });
+        });
+        el.querySelectorAll("button[data-tag-ren]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            var alt = b.getAttribute("data-tag-ren");
+            frageText("Markierung umbenennen", "Wird auf allen Karten geändert:", alt).then(function (roh) {
+              var neu = (roh || "").trim();
+              if (!neu || neu === alt) return;
+              karten.forEach(function (k) {
+                if (!k.tags) return;
+                var teile = k.tags.split(",").map(function (x) { return x.trim(); }).filter(Boolean)
+                  .map(function (x) { return x === alt ? neu : x; });
+                k.tags = teile.join(", "); beruehrt(k);
+              });
+              if (tagFilter === alt) tagFilter = neu;
+              speichern(); zeichnen();
+            });
+          });
+        });
+        el.querySelectorAll("button[data-tag-weg]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            var t = b.getAttribute("data-tag-weg");
+            karten.forEach(function (k) {
+              if (!k.tags) return;
+              var teile = k.tags.split(",").map(function (x) { return x.trim(); }).filter(Boolean)
+                .filter(function (x) { return x !== t; });
+              k.tags = teile.join(", "); beruehrt(k);
+            });
+            if (tagFilter === t) tagFilter = null;
+            speichern(); zeichnen();
           });
         });
 
