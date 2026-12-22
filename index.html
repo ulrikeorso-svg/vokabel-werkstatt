@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Vokabel-Werkstatt</title>
-    <script>var VERSION = "3.8";
+    <script>var VERSION = "3.9";
     var ETIKETT = { fr: "Text fr.", de: "Deutsch", vokabeln: "Vokabeln" };</script>
     <style>
       :root { font-family: system-ui, sans-serif; color: #0f172a; background: #f8fafc; }
@@ -86,6 +86,12 @@
         padding: 3px 10px; font-size: 12px; cursor: pointer; }
       .tag-chip:hover { border-color: #a5b4fc; }
       .tag-chip.aktiv { background: #4f46e5; color: #fff; border-color: #4f46e5; }
+      .textfeld.spalten2 { column-count: 2; column-gap: 26px; column-rule: 1px dashed #cbd5e1; }
+      .textfeld.spalten3 { column-count: 3; column-gap: 22px; column-rule: 1px dashed #cbd5e1; }
+      .tabstopp { display: inline-block; width: 10%; }
+      .karte.auswahl { outline: 3px solid #4f46e5; outline-offset: 2px; }
+      .auswahl-leiste { background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 10px; padding: 10px 12px; margin-bottom: 12px;
+        display: flex; gap: 8px; flex-wrap: wrap; align-items: center; font-size: 13px; }
       .karte { position: relative; }
       .karte-nr { position: absolute; top: 8px; left: 8px; background: #eef2ff; color: #4338ca;
         border-radius: 999px; padding: 2px 8px; font-size: 11px; font-weight: 600; z-index: 2; }
@@ -244,6 +250,7 @@
       var kategorien = [];
       var ansicht = "texte"; // "texte" | "vokabeln" | "geschichten" | "phrasen" | "neu"
       var tagFilter = null;
+      var auswahl = []; // Mehrfachauswahl (Strg+Klick)
       var ARTEN = { texte: "text", vokabeln: "vokabel", geschichten: "geschichte", phrasen: "phrase" };
       var ART_NAMEN = { text: "📄 Texte", vokabel: "🔤 Vokabeln", geschichte: "📖 Kurzgeschichten", phrase: "💬 Phrasensätze" };
       var neuArt = "text";
@@ -425,6 +432,10 @@
           vokabeln: typeof k.vokabeln === "string" ? k.vokabeln : "",
           vokabelnDe: typeof k.vokabelnDe === "string" ? k.vokabelnDe : "",
           art: ["text", "vokabel", "geschichte", "phrase"].indexOf(k.art) >= 0 ? k.art : "text",
+          frSpalten: k.frSpalten === 2 || k.frSpalten === 3 ? k.frSpalten : 0,
+          deSpalten: k.deSpalten === 2 || k.deSpalten === 3 ? k.deSpalten : 0,
+          vokabelnSpalten: k.vokabelnSpalten === 2 || k.vokabelnSpalten === 3 ? k.vokabelnSpalten : 0,
+          vokabelnDeSpalten: k.vokabelnDeSpalten === 2 || k.vokabelnDeSpalten === 3 ? k.vokabelnDeSpalten : 0,
           tags: typeof k.tags === "string" ? k.tags : "",
           audio: typeof k.audio === "string" ? k.audio : "",
           erstellt: typeof k.erstellt === "number" ? k.erstellt : Date.now(),
@@ -1206,6 +1217,10 @@
         html += '<button class="zchn fmt" data-fmt="italic" title="Kursiv"><i>I</i></button>';
         html += '<button class="zchn fmt" data-fmt="gross" title="Großbuchstaben"><b>AA</b></button>';
         html += '<button class="zchn fmt" data-fmt="insertOrderedList" title="Nummerierte Liste">1.</button>';
+        html += '<span class="hinweis" style="margin-left:10px;">Spalten (ganzes Feld):</span>';
+        html += '<button class="zchn fmt" data-spalten="1" title="Eine Spalte">1&#124;</button>';
+        html += '<button class="zchn fmt" data-spalten="2" title="Zwei Spalten, Text fließt automatisch">2&#124;</button>';
+        html += '<button class="zchn fmt" data-spalten="3" title="Drei Spalten, Text fließt automatisch">3&#124;</button>';
         [["rot", "#dc2626"], ["grün", "#16a34a"], ["blau", "#2563eb"]].forEach(function (f) {
           html += '<button class="zchn fmt" data-farbe="' + f[1] + '" title="' + f[0] +
             '" style="color:' + f[1] + ';font-weight:700;">A</button>';
@@ -1238,6 +1253,20 @@
             }
             ziel.focus();
             try { document.execCommand("styleWithCSS", false, true); } catch (e) {}
+            if (b.getAttribute("data-spalten")) {
+              var nSp = +b.getAttribute("data-spalten");
+              var feldDiv = ziel.closest ? ziel.closest(".textfeld") : null;
+              if (!feldDiv) { alert("Klicke zuerst in ein Karten-Textfeld."); return; }
+              feldDiv.classList.remove("spalten2", "spalten3");
+              if (nSp > 1) feldDiv.classList.add("spalten" + nSp);
+              var karteEl = feldDiv.closest(".karte");
+              var kk = karteEl ? karten.find(function (x) { return x.id === karteEl.getAttribute("data-id"); }) : null;
+              if (kk) {
+                kk[feldDiv.getAttribute("data-feld") + "Spalten"] = nSp > 1 ? nSp : 0;
+                beruehrt(kk); speichern();
+              }
+              return;
+            }
             if (b.getAttribute("data-fmt") === "gross") {
               var sel = window.getSelection();
               if (sel && sel.toString()) document.execCommand("insertText", false, sel.toString().toUpperCase());
@@ -1492,6 +1521,10 @@
       function escHtml(s) { return (s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
       function escAttr(s) { return escHtml(s).replace(/"/g, "&quot;"); }
 
+      function spaltenKlasse(k, feld) {
+        var n = k[feld + "Spalten"];
+        return n === 2 ? " spalten2" : n === 3 ? " spalten3" : "";
+      }
       function zeichneKarten(el) {
         var istVok = ansicht === "vokabeln";
         var zielArt = ARTEN[ansicht] || "text";
@@ -1546,6 +1579,19 @@
         var wrap = '<div class="listen-wrap">' +
           '<div class="karten-spalte">';
 
+        if (auswahl.length) {
+          wrap += '<div class="auswahl-leiste"><b>' + auswahl.length + ' Karten ausgewählt:</b>' +
+            katSelect("", ' id="a-kat"') +
+            '<select id="a-art">' +
+            ["text", "vokabel", "geschichte", "phrase"].map(function (a) {
+              return '<option value="' + a + '">' + ART_NAMEN[a] + '</option>';
+            }).join("") + '</select>' +
+            '<input type="text" id="a-tag" placeholder="Markierung…" style="width:150px;padding:6px 8px;border:1px solid #e2e8f0;border-radius:8px;">' +
+            '<button id="a-ok" class="haupt-knopf">Übernehmen</button>' +
+            '<button id="a-weg" style="background:#fee2e2;border:1px solid #fca5a5;color:#991b1b;">🗑 Karten löschen</button>' +
+            '<button id="a-ende">✕ Auswahl aufheben</button></div>';
+        }
+
         if (!sichtbare.length) {
           wrap += '<div class="leer"><p style="font-weight:600;margin:0 0 4px;">Keine Karten' +
             (aktiveKategorie !== null ? " in dieser Kategorie" : "") + "</p>" +
@@ -1559,12 +1605,12 @@
               '<div class="vok-gruppe">' +
               '<div class="vok-titel">' + ETIKETT.vokabeln + '</div>' +
               '<div class="vok-reihe">' +
-              '<div class="spalte-text"><div class="textfeld" contenteditable="true" spellcheck="true" lang="fr" data-feld="vokabeln" data-platzhalter="z. B. la pomme = der Apfel" style="font-size:13px;">' + (k.vokabeln || "") + "</div></div>" +
+              '<div class="spalte-text"><div class="textfeld' + spaltenKlasse(k, "vokabeln") + '" contenteditable="true" spellcheck="true" lang="fr" data-feld="vokabeln" data-platzhalter="z. B. la pomme = der Apfel" style="font-size:13px;">' + (k.vokabeln || "") + "</div></div>" +
               '<div class="trenner" role="separator"></div>' +
-              '<div class="spalte-text"><div class="textfeld" contenteditable="true" spellcheck="true" lang="de" data-feld="vokabelnDe" data-platzhalter="z. B. der Apfel" style="font-size:13px;">' + (k.vokabelnDe || "") + "</div></div>" +
+              '<div class="spalte-text"><div class="textfeld' + spaltenKlasse(k, "vokabelnDe") + '" contenteditable="true" spellcheck="true" lang="de" data-feld="vokabelnDe" data-platzhalter="z. B. der Apfel" style="font-size:13px;">' + (k.vokabelnDe || "") + "</div></div>" +
               "</div></div>";
             wrap +=
-              '<div class="karte" data-id="' + k.id + '">' +
+              '<div class="karte' + (auswahl.indexOf(k.id) >= 0 ? " auswahl" : "") + '" data-id="' + k.id + '">' +
               '<div class="karte-nr">Nr. ' + nr + '</div>' +
               '<div class="karte-koerper">' +
               '<div class="spalte spalte-bild bild-feld">' +
@@ -1576,10 +1622,10 @@
               "</div>" +
               '<div class="trenner" role="separator"></div>' +
               '<div class="spalte-text"><label class="feld-label">' + ETIKETT.fr + '</label>' +
-              '<div class="textfeld" contenteditable="true" spellcheck="true" lang="fr" data-feld="fr" data-platzhalter="französischer Text (korrigierbar)">' + (k.fr || "") + "</div></div>" +
+              '<div class="textfeld' + spaltenKlasse(k, "fr") + '" contenteditable="true" spellcheck="true" lang="fr" data-feld="fr" data-platzhalter="französischer Text (korrigierbar)">' + (k.fr || "") + "</div></div>" +
               '<div class="trenner" role="separator"></div>' +
               '<div class="spalte-text"><label class="feld-label">' + ETIKETT.de + '</label>' +
-              '<div class="textfeld" contenteditable="true" spellcheck="true" lang="de" data-feld="de" data-platzhalter="deutsche Übersetzung">' + (k.de || "") + "</div></div>" +
+              '<div class="textfeld' + spaltenKlasse(k, "de") + '" contenteditable="true" spellcheck="true" lang="de" data-feld="de" data-platzhalter="deutsche Übersetzung">' + (k.de || "") + "</div></div>" +
               vokBlock +
               "</div>" +
               '<div class="karte-fuss"><span style="font-size:12px;color:#94a3b8;">🏷 Markierung:</span>' +
@@ -1664,6 +1710,34 @@
           });
         });
 
+        // Mehrfachauswahl: Sammel-Aktionen
+        var aOk = el.querySelector("#a-ok");
+        if (aOk) aOk.addEventListener("click", function () {
+          var kat = el.querySelector("#a-kat").value;
+          var art = el.querySelector("#a-art").value;
+          var tag = el.querySelector("#a-tag").value.trim();
+          karten.forEach(function (k) {
+            if (auswahl.indexOf(k.id) < 0) return;
+            if (kat) k.kategorie = kat;
+            k.art = art;
+            if (tag) {
+              var teile = (k.tags || "").split(",").map(function (x) { return x.trim(); }).filter(Boolean);
+              if (teile.indexOf(tag) < 0) teile.push(tag);
+              k.tags = teile.join(", ");
+            }
+            beruehrt(k);
+          });
+          speichern(); auswahl = []; zeichnen();
+        });
+        var aWeg = el.querySelector("#a-weg");
+        if (aWeg) aWeg.addEventListener("click", function () {
+          if (!confirm("Alle " + auswahl.length + " ausgewählten Karten wirklich löschen?")) return;
+          karten = karten.filter(function (k) { return auswahl.indexOf(k.id) < 0; });
+          speichern(); auswahl = []; zeichnen();
+        });
+        var aEnde = el.querySelector("#a-ende");
+        if (aEnde) aEnde.addEventListener("click", function () { auswahl = []; zeichnen(); });
+
         // Markierungen: Filter, umbenennen, entfernen
         el.querySelectorAll(".tag-name").forEach(function (b) {
           b.addEventListener("click", function () {
@@ -1718,6 +1792,13 @@
         el.querySelectorAll(".karte").forEach(function (div) {
           var id = div.getAttribute("data-id");
 
+          div.addEventListener("click", function (e) {
+            if (!(e.ctrlKey || e.metaKey)) return;
+            var i = auswahl.indexOf(id);
+            if (i >= 0) auswahl.splice(i, 1); else auswahl.push(id);
+            zeichnen();
+          });
+
           div.querySelectorAll(".textfeld[data-feld]").forEach(function (tf) {
             tf.addEventListener("input", function () {
               var k = karten.find(function (x) { return x.id === id; });
@@ -1729,6 +1810,13 @@
             // Beim Verlassen des Feldes sofort endgültig sichern
             tf.addEventListener("blur", function () {
               spuelen().then(function () { if (dateiTimer) dateiSchreiben(); });
+            });
+            // Tab = Tabschritt (10 % Feldbreite) statt Fokuswechsel
+            tf.addEventListener("keydown", function (e) {
+              if (e.key === "Tab" && !e.shiftKey) {
+                e.preventDefault();
+                document.execCommand("insertHTML", false, '<span class="tabstopp"></span>');
+              }
             });
           });
 
