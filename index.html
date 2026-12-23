@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Vokabel-Werkstatt</title>
-    <script>var VERSION = "3.9";
+    <script>var VERSION = "3.10";
     var ETIKETT = { fr: "Text fr.", de: "Deutsch", vokabeln: "Vokabeln" };</script>
     <style>
       :root { font-family: system-ui, sans-serif; color: #0f172a; background: #f8fafc; }
@@ -58,8 +58,8 @@
         color: #334155; font-weight: 400; padding: 6px 8px; border-radius: 6px; }
       button.kat:hover { background: #eef2ff; color: #4338ca; }
       button.kat.aktiv { background: #4f46e5; color: white; }
-      .kat-gruppe { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em;
-        color: #64748b; padding: 8px 8px 2px; }
+      .kat-gruppe { font-size: 10px; font-weight: 700; letter-spacing: .05em;
+        color: #334155; padding: 8px 8px 2px; }
       .kat-eintrag { display: flex; align-items: center; gap: 4px; }
       .kat-eintrag button.kat { flex: 1; }
       .kat-klein { min-width: 26px; padding: 4px 5px; background: #f1f5f9; color: #64748b;
@@ -88,6 +88,11 @@
       .tag-chip.aktiv { background: #4f46e5; color: #fff; border-color: #4f46e5; }
       .textfeld.spalten2 { column-count: 2; column-gap: 26px; column-rule: 1px dashed #cbd5e1; }
       .textfeld.spalten3 { column-count: 3; column-gap: 22px; column-rule: 1px dashed #cbd5e1; }
+      .textfeld.spalten2, .textfeld.spalten3 { max-height: none; overflow: visible; overflow-wrap: anywhere; }
+      .textfeld.spalten2 > *, .textfeld.spalten3 > * { break-inside: avoid; }
+      .textfeld.spalten2 img, .textfeld.spalten3 img { max-width: 100%; height: auto; }
+      .textfeld.zeilen15 { line-height: 1.5; }
+      .wortm { background: #fef08a; border-radius: 3px; }
       .tabstopp { display: inline-block; width: 10%; }
       .karte.auswahl { outline: 3px solid #4f46e5; outline-offset: 2px; }
       .auswahl-leiste { background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 10px; padding: 10px 12px; margin-bottom: 12px;
@@ -436,6 +441,10 @@
           deSpalten: k.deSpalten === 2 || k.deSpalten === 3 ? k.deSpalten : 0,
           vokabelnSpalten: k.vokabelnSpalten === 2 || k.vokabelnSpalten === 3 ? k.vokabelnSpalten : 0,
           vokabelnDeSpalten: k.vokabelnDeSpalten === 2 || k.vokabelnDeSpalten === 3 ? k.vokabelnDeSpalten : 0,
+          frZeilen: k.frZeilen === 1.5 ? 1.5 : 0,
+          deZeilen: k.deZeilen === 1.5 ? 1.5 : 0,
+          vokabelnZeilen: k.vokabelnZeilen === 1.5 ? 1.5 : 0,
+          vokabelnDeZeilen: k.vokabelnDeZeilen === 1.5 ? 1.5 : 0,
           tags: typeof k.tags === "string" ? k.tags : "",
           audio: typeof k.audio === "string" ? k.audio : "",
           erstellt: typeof k.erstellt === "number" ? k.erstellt : Date.now(),
@@ -1207,6 +1216,79 @@
       }
 
       var SONDERZ = ["é","è","ê","ë","à","â","ç","î","ï","ô","ö","ù","û","ü","œ","æ","«","»","’","–","→","|----|"];
+
+      // ---------- Mehrere Wörter sammeln (Strg + Doppelklick) ----------
+      var wortMarken = [];
+      function wortBereinigen() {
+        wortMarken = wortMarken.filter(function (s) { return s && s.isConnected; });
+      }
+      function wortHinweis() {
+        wortBereinigen();
+        var el = document.getElementById("wort-zaehler");
+        if (el) el.textContent = wortMarken.length
+          ? wortMarken.length + (wortMarken.length === 1 ? " Wort" : " Wörter") + " gesammelt – jetzt B/U/I/A-Farbe drücken (Esc = wegwerfen)"
+          : "";
+      }
+      document.addEventListener("dblclick", function (e) {
+        if (!(e.ctrlKey || e.metaKey)) return;
+        var t = e.target;
+        var f = t && t.closest ? t.closest(".textfeld") : null;
+        if (!f || !f.isContentEditable) return;
+        setTimeout(function () {
+          var sel = window.getSelection();
+          if (!sel || sel.isCollapsed || sel.rangeCount === 0 || !f.contains(sel.anchorNode)) return;
+          var r = sel.getRangeAt(0);
+          var span = document.createElement("span");
+          span.className = "wortm";
+          try {
+            span.appendChild(r.extractContents());
+            r.insertNode(span);
+          } catch (err) { return; }
+          sel.removeAllRanges();
+          wortMarken = wortMarken.filter(function (s) { return s.isConnected && s.closest(".textfeld") === f; });
+          wortMarken.push(span);
+          wortHinweis();
+        }, 0);
+      });
+      function wortMarkenEntpacken() {
+        wortMarken.forEach(function (span) {
+          if (!span.parentNode) return;
+          while (span.firstChild) span.parentNode.insertBefore(span.firstChild, span);
+          span.parentNode.removeChild(span);
+        });
+        wortMarken = [];
+        wortHinweis();
+      }
+      function wortAnwenden(b) {
+        wortBereinigen();
+        if (!wortMarken.length) return false;
+        var feld = wortMarken[0].closest(".textfeld");
+        try { document.execCommand("styleWithCSS", false, true); } catch (err) {}
+        var fmt = b.getAttribute("data-fmt");
+        var farbe = b.getAttribute("data-farbe");
+        wortMarken.forEach(function (span) {
+          if (!span.parentNode) return;
+          if (fmt === "gross") { span.textContent = span.textContent.toUpperCase(); return; }
+          var r = document.createRange();
+          r.selectNodeContents(span);
+          var sel = window.getSelection();
+          sel.removeAllRanges(); sel.addRange(r);
+          if (farbe) document.execCommand("foreColor", false, farbe);
+          else if (fmt) document.execCommand(fmt);
+        });
+        wortMarkenEntpacken();
+        if (feld) {
+          var karteEl = feld.closest(".karte");
+          var kk = karteEl ? karten.find(function (x) { return x.id === karteEl.getAttribute("data-id"); }) : null;
+          var fname = feld.getAttribute("data-feld");
+          if (kk && fname) { kk[fname] = feld.innerHTML; beruehrt(kk); speichern(); }
+        }
+        return true;
+      }
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape" && wortMarken.length) wortMarkenEntpacken();
+      });
+
       function sonderzZeichnen() {
         var el = document.getElementById("sonderz");
         var html = '<span class="hinweis">Französische Zeichen – ins aktive Feld einfügen:</span>';
@@ -1217,10 +1299,15 @@
         html += '<button class="zchn fmt" data-fmt="italic" title="Kursiv"><i>I</i></button>';
         html += '<button class="zchn fmt" data-fmt="gross" title="Großbuchstaben"><b>AA</b></button>';
         html += '<button class="zchn fmt" data-fmt="insertOrderedList" title="Nummerierte Liste">1.</button>';
+        html += '<span class="hinweis" style="margin-left:10px;">Zeilenabstand:</span>';
+        html += '<button class="zchn fmt" data-zeile="1" title="Zeilenabstand normal">¶1</button>';
+        html += '<button class="zchn fmt" data-zeile="1.5" title="Zeilenabstand 1,5">¶1,5</button>';
         html += '<span class="hinweis" style="margin-left:10px;">Spalten (ganzes Feld):</span>';
         html += '<button class="zchn fmt" data-spalten="1" title="Eine Spalte">1&#124;</button>';
         html += '<button class="zchn fmt" data-spalten="2" title="Zwei Spalten, Text fließt automatisch">2&#124;</button>';
         html += '<button class="zchn fmt" data-spalten="3" title="Drei Spalten, Text fließt automatisch">3&#124;</button>';
+        html += '<span class="hinweis" style="margin-left:10px;">Strg+Doppelklick: einzelne Wörter zum gemeinsamen Formatieren sammeln</span>';
+        html += '<span class="hinweis" id="wort-zaehler" style="margin-left:6px;color:#4338ca;"></span>';
         [["rot", "#dc2626"], ["grün", "#16a34a"], ["blau", "#2563eb"]].forEach(function (f) {
           html += '<button class="zchn fmt" data-farbe="' + f[1] + '" title="' + f[0] +
             '" style="color:' + f[1] + ';font-weight:700;">A</button>';
@@ -1246,6 +1333,7 @@
         el.querySelectorAll(".fmt").forEach(function (b) {
           b.addEventListener("mousedown", function (e) { e.preventDefault(); });
           b.addEventListener("click", function () {
+            if (wortAnwenden(b)) return;
             var ziel = letztesFeld;
             if (!ziel || !ziel.isContentEditable) {
               alert("Formatieren geht in den Karten-Textfeldern: Text markieren und Knopf drücken.");
@@ -1253,6 +1341,19 @@
             }
             ziel.focus();
             try { document.execCommand("styleWithCSS", false, true); } catch (e) {}
+            if (b.getAttribute("data-zeile")) {
+              var zl = b.getAttribute("data-zeile");
+              var feldZeile = ziel.closest ? ziel.closest(".textfeld") : null;
+              if (!feldZeile) { alert("Klicke zuerst in ein Karten-Textfeld."); return; }
+              feldZeile.classList.toggle("zeilen15", zl === "1.5");
+              var karteZeile = feldZeile.closest(".karte");
+              var kz = karteZeile ? karten.find(function (x) { return x.id === karteZeile.getAttribute("data-id"); }) : null;
+              if (kz) {
+                kz[feldZeile.getAttribute("data-feld") + "Zeilen"] = zl === "1.5" ? 1.5 : 0;
+                beruehrt(kz); speichern();
+              }
+              return;
+            }
             if (b.getAttribute("data-spalten")) {
               var nSp = +b.getAttribute("data-spalten");
               var feldDiv = ziel.closest ? ziel.closest(".textfeld") : null;
@@ -1523,7 +1624,9 @@
 
       function spaltenKlasse(k, feld) {
         var n = k[feld + "Spalten"];
-        return n === 2 ? " spalten2" : n === 3 ? " spalten3" : "";
+        var c = n === 2 ? " spalten2" : n === 3 ? " spalten3" : "";
+        if (k[feld + "Zeilen"] === 1.5) c += " zeilen15";
+        return c;
       }
       function zeichneKarten(el) {
         var istVok = ansicht === "vokabeln";
