@@ -1,7 +1,7 @@
 {
   "name": "vokabel-werkstatt",
   "productName": "Vokabel-Werkstatt",
-  "version": "3.9.0",
+  "version": "3.10.0",
   "description": "Vokabel-Werkstatt - franzoesische Bildvokabeln erfassen und lernen (Desktop)",
   "main": "main.js",
   "author": { "name": "Ulrike Orso", "email": "ulrikeorso-svg@users.noreply.github.com" },
@@ -20,8 +20,21 @@
   "build": {
     "appId": "de.ulrike.vokabelwerkstatt",
     "productName": "vokabel-werkstatt",
-    "files": ["index.html", "main.js", "preload.js", "node_modules/**/*"],
-    "linux": { "category": "Education", "target": ["deb", "AppImage"] },
-    "directories": { "output": "dist" }
+    "files": [
+      "index.html",
+      "main.js",
+      "preload.js",
+      "node_modules/**/*"
+    ],
+    "linux": {
+      "category": "Education",
+      "target": [
+        "deb",
+        "AppImage"
+      ]
+    },
+    "directories": {
+      "output": "dist"
+    }
   }
 }
