@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Vokabel-Werkstatt</title>
-    <script>var VERSION = "3.9";
+    <script>var VERSION = "3.9.1";
     var ETIKETT = { fr: "Text fr.", de: "Deutsch", vokabeln: "Vokabeln" };</script>
     <style>
       :root { font-family: system-ui, sans-serif; color: #0f172a; background: #f8fafc; }
@@ -1011,7 +1011,6 @@
       }
 
       // ---------- Start ----------
-      // ---------- Start ----------
       async function start() {
         document.getElementById("version-hinweis").textContent = "Version " + VERSION;
         document.getElementById("titel-version").textContent = VERSION;
@@ -1210,7 +1209,7 @@
         });
       }
 
-      var SONDERZ = ["é","è","ê","ë","à","â","ç","î","ï","ô","ö","ù","û","ü","œ","æ","«","»","’","–","→","|----|"];
+      var SONDERZ = ["é","è","ê","ë","à","â","ç","î","ï","ô","ö","ù","û","ü","œ","æ","«","»","’","–","→"];
 
       // ---------- Mehrere Wörter sammeln (Strg + Doppelklick) ----------
       var wortMarken = [];
@@ -1606,7 +1605,7 @@
 
       function katSelect(wert, extra) {
         var gr = kategorieGruppen();
-        var h = "<select" + (extra || "") + "><option value=\"\">– ohne –</option>";
+        var h = "<select" + (extra || "") + '><option value="">– ohne –</option>';
         gr.folge.forEach(function (ueber) {
           if (ueber) h += '<optgroup label="' + escAttr(ueber) + '">';
           gr.gruppen[ueber].forEach(function (g) {
@@ -2059,9 +2058,6 @@
       });
       document.getElementById("reiter-phrasen").addEventListener("click", function () {
         ansicht = "phrasen"; umschalten(this); zeichnen();
-      });
-      document.getElementById("zoom-zu").addEventListener("click", function () {
-        document.getElementById("zoom-hg").classList.add("versteckt");
       });
       document.getElementById("zoom-hg").addEventListener("click", function (e) {
         if (e.target === this) this.classList.add("versteckt");
