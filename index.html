@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Vokabel-Werkstatt</title>
-    <script>var VERSION = "3.10";
+    <script>var VERSION = "3.9";
     var ETIKETT = { fr: "Text fr.", de: "Deutsch", vokabeln: "Vokabeln" };</script>
     <style>
       :root { font-family: system-ui, sans-serif; color: #0f172a; background: #f8fafc; }
@@ -241,10 +241,7 @@
     <div class="zoom-hintergrund versteckt" id="zoom-hg">
       <div>
         <img id="zoom-bild" alt="Vergrößertes Bild" />
-        <div style="text-align:center; margin-top:10px;">
-          <button id="zoom-kopie">📋 Kopieren</button>
-          <button id="zoom-zu">Schließen</button>
-        </div>
+        <div class="hinweis" style="text-align:center; margin-top:10px; font-size:12px; color:#94a3b8;">Esc oder Klick neben das Bild schließt die Großansicht</div>
       </div>
     </div>
 
@@ -399,8 +396,6 @@
         };
         img.src = src;
       }
-      document.getElementById("zoom-kopie").addEventListener("click", bildKopieren);
-
       // --- Statusanzeige in der Kopfzeile ---
       function statusAktualisieren() {
         var el = document.getElementById("speicher-status");
@@ -1286,7 +1281,10 @@
         return true;
       }
       document.addEventListener("keydown", function (e) {
-        if (e.key === "Escape" && wortMarken.length) wortMarkenEntpacken();
+        if (e.key !== "Escape") return;
+        if (wortMarken.length) wortMarkenEntpacken();
+        var zg = document.getElementById("zoom-hg");
+        if (zg && !zg.classList.contains("versteckt")) zg.classList.add("versteckt");
       });
 
       function sonderzZeichnen() {
@@ -1966,6 +1964,22 @@
             bildErsetzen(id, neuBild.files[0]);
           });
 
+          // Bild per Drag & Drop ersetzen (Datei einfach auf das Bildfeld ziehen)
+          var bildfeld = div.querySelector(".bild-feld");
+          if (bildfeld) {
+            bildfeld.addEventListener("dragover", function (e) {
+              e.preventDefault();
+              bildfeld.style.outline = "2px dashed #818cf8";
+            });
+            bildfeld.addEventListener("dragleave", function () { bildfeld.style.outline = ""; });
+            bildfeld.addEventListener("drop", function (e) {
+              e.preventDefault();
+              bildfeld.style.outline = "";
+              var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+              if (f && f.type && f.type.indexOf("image/") === 0) bildErsetzen(id, f);
+            });
+          }
+
           // Audio: abspielen, hinzufügen, entfernen
           var audioPlay = div.querySelector(".audio-play");
           if (audioPlay) {
@@ -2012,7 +2026,7 @@
             k.kategorie = wahl.value;
             beruehrt(k);
             speichern();
-            // bewusst kein zeichnen(): schneller bei vielen Karten
+            zeichnen(); // Karte springt sofort in die gewählte Kategorie
           });
 
           var artWahl = div.querySelector(".art-wahl");
