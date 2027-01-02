@@ -59,7 +59,7 @@
       button.kat:hover { background: #eef2ff; color: #4338ca; }
       button.kat.aktiv { background: #4f46e5; color: white; }
       .kat-gruppe { font-size: 10px; font-weight: 700; letter-spacing: .05em;
-        color: #334155; padding: 8px 8px 2px; }
+        color: #1e3a8a; padding: 8px 8px 2px; }
       .kat-eintrag { display: flex; align-items: center; gap: 4px; }
       .kat-eintrag button.kat { flex: 1; }
       .kat-klein { min-width: 26px; padding: 4px 5px; background: #f1f5f9; color: #64748b;
@@ -226,7 +226,7 @@
           <button id="reiter-neu">+ Hinzufügen</button>
           <button id="reiter-karten" class="aktiv">📄 Texte</button>
           <button id="reiter-vokabeln">🔤 Vokabeln</button>
-          <button id="reiter-geschichten">📖 Geschichten</button>
+          <button id="reiter-geschichten">📖 Kurzgeschichten</button>
           <button id="reiter-phrasen">💬 Phrasensätze</button>
         </div>
       </div>
@@ -241,7 +241,10 @@
     <div class="zoom-hintergrund versteckt" id="zoom-hg">
       <div>
         <img id="zoom-bild" alt="Vergrößertes Bild" />
-        <div class="hinweis" style="text-align:center; margin-top:10px; font-size:12px; color:#94a3b8;">Esc oder Klick neben das Bild schließt die Großansicht</div>
+        <div style="text-align:center; margin-top:10px;">
+          <button id="zoom-kopie">📋 Kopieren</button>
+        </div>
+        <div class="hinweis" style="text-align:center; margin-top:6px; font-size:12px; color:#94a3b8;">Esc oder Klick neben das Bild schließt die Großansicht</div>
       </div>
     </div>
 
@@ -396,6 +399,7 @@
         };
         img.src = src;
       }
+      document.getElementById("zoom-kopie").addEventListener("click", bildKopieren);
       // --- Statusanzeige in der Kopfzeile ---
       function statusAktualisieren() {
         var el = document.getElementById("speicher-status");
@@ -1145,15 +1149,38 @@
         return s;
       }
       function massenEnglischRaus(s) {
-        var en = /\b(I|you|he|she|we|they|them|their|his|her|its|my|your|our|me|us|him|know|knew|known|would|will|shall|can|could|may|might|must|do|does|did|done|have|has|had|been|was|were|am|that|this|these|those|there|here|what|which|who|whom|when|where|why|how|not|yes|with|without|about|after|before|between|during|under|over|again|also|very|more|most|some|any|each|every|other|another|same|such|than|then|too|only|just|now|and|the|of|to|for|present|past|future|perfect|pluperfect|imperfect|conditional|subjunctive|imperative|participle|infinitive|passive|active|tense|singular|plural|masculine|feminine|example|verb|verbs)\b/gi;
+        // Ganze Klammer-/eckige Gruppen, die nur Englisch enthalten, sofort weg
+        var keineFrZ = /[^A-Za-zàâçéèêëîïôùûœæ]/;
+        s = s.replace(/\(([^()]*)\)/g, function (g, inn) {
+          return keineFrZ.test(inn.replace(/\b(I|you|he|she|we|they|them|their|his|her|its|my|your|our|me|us|him|know|knew|known|would|will|shall|can|could|may|might|must|do|does|did|done|have|has|had|been|was|were|am|is|are|be|being|that|this|these|those|there|here|what|which|who|whom|when|where|why|how|not|yes|with|without|about|after|before|between|during|under|over|again|also|very|more|most|some|any|each|every|other|another|same|such|than|then|too|only|just|now|and|the|of|to|for|in|at|by|from|as|if|so|it|into|onto|upon|per|present|past|future|perfect|pluperfect|imperfect|conditional|subjunctive|imperative|participle|infinitive|passive|active|tense|singular|plural|masculine|feminine|example|verb|verbs)\b/gi, "")) ? "" : g;
+        });
+        s = s.replace(/\[([^\[\]]*)\]/g, function (g, inn) {
+          return keineFrZ.test(inn.replace(/\b(I|you|he|she|we|they|them|their|his|her|its|my|your|our|me|us|him|know|knew|known|would|will|shall|can|could|may|might|must|do|does|did|done|have|has|had|been|was|were|am|is|are|be|being|that|this|these|those|there|here|what|which|who|whom|when|where|why|how|not|yes|with|without|about|after|before|between|during|under|over|again|also|very|more|most|some|any|each|every|other|another|same|such|than|then|too|only|just|now|and|the|of|to|for|in|at|by|from|as|if|so|it|into|onto|upon|per|present|past|future|perfect|pluperfect|imperfect|conditional|subjunctive|imperative|participle|infinitive|passive|active|tense|singular|plural|masculine|feminine|example|verb|verbs)\b/gi, "")) ? "" : g;
+        });
+        var en = /\b(I|you|he|she|we|they|them|their|his|her|its|my|your|our|me|us|him|know|knew|known|would|will|shall|can|could|may|might|must|do|does|did|done|have|has|had|been|was|were|am|is|are|be|being|that|this|these|those|there|here|what|which|who|whom|when|where|why|how|not|yes|with|without|about|after|before|between|during|under|over|again|also|very|more|most|some|any|each|every|other|another|same|such|than|then|too|only|just|now|and|the|of|to|for|in|at|by|from|as|if|so|it|into|onto|upon|per|present|past|future|perfect|pluperfect|imperfect|conditional|subjunctive|imperative|participle|infinitive|passive|active|tense|singular|plural|masculine|feminine|example|verb|verbs)\b/gi;
         s = s.replace(en, "");
         s = s.replace(/(^|\s)\/(?=\s|$)/g, "$1");
         s = s.replace(/\s+([,;:.!?])/g, "$1");
-        s = s.replace(/([,;:])\s*\1+/g, "$1 ");
-        s = s.replace(/\(\s*\)/g, "");
+        s = s.replace(/([,;:|])\s*\1+/g, "$1 ");
+        for (var i = 0; i < 3; i++) {
+          s = s.replace(/\(\s*\)|\[\s*\]|\{\s*\}|«\s*»|„\s*“|"\s*"/g, "");
+        }
+        s = s.replace(/\s*([|,;:.!?])\s*(?=[|,;:.!?])/g, "$1 ");
+        s = s.replace(/\s+([,;:.!?])/g, "$1");
         s = s.replace(/\s{2,}/g, " ").trim();
-        s = s.replace(/^[,;:.!?\/\-\s]+/, "").trim();
+        s = s.replace(/^[\s|,;:.!?\/\-«»„"']+/, "").trim();
+        s = s.replace(/[\s|,;:.!?\/\-»“"']+$/, "").trim();
         return s;
+      }
+      // ✂ in der Karte: Englisch nur aus den Text-Knoten des fr-Feldes entfernen
+      // (HTML-Tags bleiben unangetastet, Formatierung bleibt erhalten)
+      function englischRausImFeld(tf) {
+        var walker = document.createTreeWalker(tf, NodeFilter.SHOW_TEXT, null, false);
+        var knoten = [];
+        while (walker.nextNode()) knoten.push(walker.currentNode);
+        knoten.forEach(function (n) {
+          n.nodeValue = massenEnglischRaus(n.nodeValue);
+        });
       }
       function massenMuell(s) {
         var b = s.replace(/[^A-Za-z\u00c0-\u00ff\u0152\u0153\u017d\u017e]/g, "");
@@ -1728,7 +1755,8 @@
               '<div class="textfeld' + spaltenKlasse(k, "de") + '" contenteditable="true" spellcheck="true" lang="de" data-feld="de" data-platzhalter="deutsche Übersetzung">' + (k.de || "") + "</div></div>" +
               vokBlock +
               "</div>" +
-              '<div class="karte-fuss"><span style="font-size:12px;color:#94a3b8;">🏷 Markierung:</span>' +
+              '<div class="karte-fuss"><button class="loeschen engl-raus" title="Englische Wörter aus „Text fr.“ entfernen">✂ Engl. raus</button>' +
+              '<span style="font-size:12px;color:#94a3b8;">🏷 Markierung:</span>' +
               '<input type="text" class="tag-wahl" value="' + escAttr(k.tags || "") + '" placeholder="z. B. Tiere, Essen" />' +
               '<span style="font-size:12px;color:#94a3b8;">Kategorie:</span>' +
               katSelect(k.kategorie || "", ' class="kat-wahl"') +
@@ -2012,6 +2040,17 @@
             });
           });
 
+          var englRaus = div.querySelector(".engl-raus");
+          if (englRaus) englRaus.addEventListener("click", function () {
+            var k = karten.find(function (x) { return x.id === id; });
+            var tf = div.querySelector('.textfeld[data-feld="fr"]');
+            if (!k || !tf) return;
+            englischRausImFeld(tf);
+            k.fr = tf.innerHTML;
+            beruehrt(k);
+            speichern();
+          });
+
           var tagWahl = div.querySelector(".tag-wahl");
           if (tagWahl) tagWahl.addEventListener("change", function () {
             var k2 = karten.find(function (x) { return x.id === id; });
@@ -2025,7 +2064,11 @@
             k.kategorie = wahl.value;
             beruehrt(k);
             speichern();
-            zeichnen(); // Karte springt sofort in die gewählte Kategorie
+            // Neu zeichnen NUR wenn die Karte aus dem aktuellen Filter fällt (schnell bleiben)
+            var tags = (k.tags || "").split(",").map(function (x) { return x.trim(); });
+            var passtNichtMehr = (aktiveKategorie !== null && k.kategorie !== aktiveKategorie) ||
+              (tagFilter !== null && tags.indexOf(tagFilter) < 0);
+            if (passtNichtMehr) zeichnen();
           });
 
           var artWahl = div.querySelector(".art-wahl");
@@ -2074,3 +2117,4 @@
     </script>
   </body>
 </html>
+
